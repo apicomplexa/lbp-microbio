@@ -1,5 +1,5 @@
-# Install once per clone: `pixi run hooks`. Run on all files: `pixi run pre-commit run -a`.
-# Local hooks call tools from the pixi `default` env, so versions match pixi.lock.
+# Install once per clone: `pixi run hooks`. Run on all files: `pixi run -e eda-and-dev pre-commit run -a`.
+# Local hooks call tools from the pixi `eda-and-dev` env, so versions match pixi.lock.
 exclude: ^(pixi\.lock|workflow/envs/.*\.pin\.txt)$
 
 repos:
@@ -19,22 +19,22 @@ repos:
     hooks:
       - id: ruff-check
         name: ruff check
-        entry: pixi run ruff check --fix --force-exclude
+        entry: pixi run -e eda-and-dev ruff check --fix --force-exclude
         language: system
         types_or: [python, jupyter]
       - id: ruff-format
         name: ruff format
-        entry: pixi run ruff format --force-exclude
+        entry: pixi run -e eda-and-dev ruff format --force-exclude
         language: system
         types_or: [python, jupyter]
       - id: snakefmt
         name: snakefmt
-        entry: pixi run snakefmt
+        entry: pixi run -e eda-and-dev snakefmt
         language: system
         files: (\.smk|/Snakefile)$
       - id: air
         name: air format (R)
-        entry: pixi run air format
+        entry: pixi run -e eda-and-dev air format
         language: system
         files: \.[Rr]$
       # Keep workflow/envs in sync with pixi.lock: regenerates the exported

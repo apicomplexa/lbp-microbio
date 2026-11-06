@@ -22,7 +22,7 @@ format:
     highlight-style: github
     code-fold: true
     smooth-scroll: true
-  # PDF needs a TeX distribution: `pixi run quarto install tinytex`
+  # PDF needs a TeX distribution: `pixi run -e eda-and-dev quarto install tinytex`
   pdf:
     documentclass: scrreprt
     classoption: [oneside, a4paper]
