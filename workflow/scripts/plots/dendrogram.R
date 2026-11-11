@@ -51,17 +51,30 @@ library(rlang)
 }
 
 .taxa_composition <- function(phy, rank, n_taxa, sample_order) {
-  ps_rank <- phy |>
-    microbiome::transform("compositional") |>
-    tax_glom(rank, NArm = FALSE)
+  if (is.na(rank)) {
+    # No taxonomy: the features of the otu_table (ASVs, KOs, pathways) are
+    # the units, each named by its own id.
+    abund <- as(otu_table(phy), "matrix")
+    if (!taxa_are_rows(phy)) {
+      abund <- t(abund)
+    }
+    abund <- sweep(abund, 2, colSums(abund), "/")
+    taxa_labels <- rownames(abund)
+  } else {
+    if (is.null(access(phy, "tax_table"))) {
+      stop("`taxa_rank` needs a tax_table; use `taxa_rank = NA` to plot features of the otu_table.")
+    }
+    ps_rank <- phy |>
+      microbiome::transform("compositional") |>
+      tax_glom(rank, NArm = FALSE)
 
-  abund <- as(otu_table(ps_rank), "matrix")
-  if (!taxa_are_rows(ps_rank)) {
-    abund <- t(abund)
+    abund <- as(otu_table(ps_rank), "matrix")
+    if (!taxa_are_rows(ps_rank)) {
+      abund <- t(abund)
+    }
+    taxa_labels <- as.vector(tax_table(ps_rank)[, rank])
   }
   abund <- abund[, sample_order, drop = FALSE]
-
-  taxa_labels <- as.vector(tax_table(ps_rank)[, rank])
 
   # Taxa unassigned at `rank` never enter the legend, but they keep their
   # share of every bar: whatever the legend does not name ends up in the
@@ -232,14 +245,19 @@ library(rlang)
 #'   bin continuous variables first unless a colour per distinct value is what
 #'   you want. Levels are coloured with `hcl.colors(n, "Dark 3")`.
 #' @param taxa_rank Rank to aggregate the composition panel to, one of
-#'   `rank_names(phy)` (e.g. `"genus"`, `"family"`). `NULL` (default) draws the
-#'   tree and the strips only.
+#'   `rank_names(phy)` (e.g. `"genus"`, `"family"`). `NA` skips taxonomy and
+#'   plots the relative abundance of the `otu_table` features themselves
+#'   (ASVs, KOs, pathways), so `phy` needs no `tax_table`; features are named
+#'   by their ids. `NULL` (default) draws the tree and the strips only.
 #' @param n_taxa How many taxa the composition legend names (default 10). They
-#'   are the most abundant taxa **assigned at `taxa_rank`**, ranked over all
-#'   samples. Everything else -- lesser taxa and reads unassigned at that rank
+#'   are the most abundant taxa **assigned at `taxa_rank`** (or the most
+#'   abundant features when `taxa_rank = NA`), ranked over all samples.
+#'   Everything else -- lesser taxa and reads unassigned at that rank
 #'   alike -- goes into the white `Other` block, which leads the legend as its
 #'   first key: the blank part of a bar is exactly the share the legend does not
 #'   name, and bars stay comparable between samples.
+#' @param feature_label Legend title of the composition panel when
+#'   `taxa_rank = NA` (default `"Feature"`); e.g. `"KO"` or `"Pathway"`.
 #' @param dist_label Y-axis label of the tree; name the distance that `dist`
 #'   actually holds.
 #' @param bar_width Thickness of the strips, as a multiple of the default.
@@ -274,12 +292,20 @@ library(rlang)
 #'     ko_dist, phy_func, depr_or_control,
 #'     dist_label = "KO robust Aitchison dist."
 #' )
+#'
+#' # top 10 KOs by relative abundance, straight from the otu_table
+#' plot_dendrogram(
+#'     ko_dist, phy_func, depr_or_control,
+#'     taxa_rank = NA, feature_label = "KO",
+#'     dist_label = "KO robust Aitchison dist."
+#' )
 plot_dendrogram <- function(
   dist,
   phy,
   ...,
   taxa_rank = NULL,
   n_taxa = 10,
+  feature_label = "Feature",
   dist_label = "VST Euc. dist.",
   bar_width = 1,
   taxa_height = 0.8,
@@ -328,6 +354,7 @@ plot_dendrogram <- function(
   leaf_order <- order.dendrogram(dend)
 
   taxa <- NULL
+  taxa_title <- if (isTRUE(is.na(taxa_rank))) feature_label else taxa_rank
   if (!is.null(taxa_rank)) {
     taxa_mat <- .taxa_composition(
       phy,
@@ -402,7 +429,7 @@ plot_dendrogram <- function(
       legend = keys$legend,
       fill = keys$fill,
       border = keys$border,
-      title = taxa_rank,
+      title = taxa_title,
       bty = "n",
       y.intersp = .legend_leading
     )
@@ -441,7 +468,7 @@ plot_dendrogram <- function(
     .plot_taxa_panel(taxa$abundance, taxa$cols)
 
     par(fig = c(legend_x, taxa_y), mar = c(1.1, 0.5, 0.8, 0), new = TRUE)
-    .plot_taxa_legend(taxa$cols, taxa_rank, taxa_fit)
+    .plot_taxa_legend(taxa$cols, taxa_title, taxa_fit)
   }
 
   invisible(

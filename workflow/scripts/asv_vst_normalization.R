@@ -9,11 +9,8 @@ vst_normalization <- function(ps) {
   vst_trans_count_tab <- assay(dds_vst)
   euc_dist <- dist(t(vst_trans_count_tab))
 
-  ps_vst <- phyloseq(
-    otu_table(vst_trans_count_tab, taxa_are_rows = T),
-    sample_data(ps),
-    tax_table(ps)
-  )
+  ps_vst <- ps
+  otu_table(ps_vst) <- otu_table(vst_trans_count_tab, taxa_are_rows = TRUE)
 
   return(list(
     ps_vst = ps_vst,
