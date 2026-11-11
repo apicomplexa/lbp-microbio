@@ -12,8 +12,11 @@ repos:
       - id: check-toml
       - id: check-merge-conflict
       - id: detect-private-key
+      # Checks working-tree size, not the staged blob, so it would flag notebooks
+      # whose outputs nbstripout already strips on `git add`.
       - id: check-added-large-files
         args: [--maxkb=2000]
+        exclude: \.ipynb$
 
   - repo: local
     hooks:
