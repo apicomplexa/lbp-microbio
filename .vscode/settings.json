@@ -58,5 +58,12 @@
         "tertile"
     ],
     "r.consolePath": "${workspaceFolder}/.pixi/envs/eda-and-dev/bin/R",
-    "r.executablePath": "${workspaceFolder}/.pixi/envs/eda-and-dev/bin/R"
+    "r.executablePath": "${workspaceFolder}/.pixi/envs/eda-and-dev/bin/R",
+    "python-envs.pythonProjects": [
+        {
+            "path": ".",
+            "envManager": "renan-r-santos.pixi-code:pixi",
+            "packageManager": "renan-r-santos.pixi-code:pixi"
+        }
+    ]
 }
