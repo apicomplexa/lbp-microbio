@@ -30,3 +30,17 @@ rule FunctionalAnalysis:
             --verbose \
             >{log} 2>&1
         """
+
+
+rule SaveFuncToRDS:
+    input:
+        pathways="<results>/picrust2/pathways_out/path_abun_unstrat.tsv.gz",
+        ko="<results>/picrust2/KO_metagenome_out/pred_metagenome_unstrat.tsv.gz",
+        ps_raw="<temp>/ps_raw.rds",
+    output:
+        ps_ko="<temp>/ps_ko.rds",
+        ps_metacyc="<temp>/ps_metacyc.rds",
+    conda:
+        "../envs/save-func.yaml"
+    script:
+        "../scripts/save_fa_results.R"
