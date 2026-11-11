@@ -10,9 +10,9 @@
 	    // Python (pixi-code registers pixi envs with the Python Environments extension)
     "python-envs.defaultEnvManager": "ms-python.python:system",
     "python-envs.defaultPackageManager": "ms-python.python:pip",
-    "python.defaultInterpreterPath": "${workspaceFolder}/.pixi/envs/default/bin/python",
+    "python.defaultInterpreterPath": "${workspaceFolder}/.pixi/envs/eda-and-dev/bin/python",
     // Use ruff pinned in pixi, not the one bundled with the extension
-    "ruff.path": ["${workspaceFolder}/.pixi/envs/default/bin/ruff"],
+    "ruff.path": ["${workspaceFolder}/.pixi/envs/eda-and-dev/bin/ruff"],
     "[python]": {
         "editor.defaultFormatter": "charliermarsh.ruff",
         "editor.formatOnSave": true
@@ -21,9 +21,9 @@
     // R — VS Code (REditorSupport). Positron: pick the interpreter from
     // .pixi/envs/default via the interpreter picker; Positron also scans the
     // folders listed in positron.r.customRootFolders.
-    "r.rpath.linux": "${workspaceFolder}/.pixi/envs/default/bin/R",
-    "r.rterm.linux": "${workspaceFolder}/.pixi/envs/default/bin/R",
-    "r.libPaths": ["${workspaceFolder}/.pixi/envs/default/lib/R/library"],
+    "r.rpath.linux": "${workspaceFolder}/.pixi/envs/eda-and-dev/bin/R",
+    "r.rterm.linux": "${workspaceFolder}/.pixi/envs/eda-and-dev/bin/R",
+    "r.libPaths": ["${workspaceFolder}/.pixi/envs/eda-and-dev/lib/R/library"],
     "r.alwaysUseActiveTerminal": false,
     "r.useRenvLibPath": false,
     "r.lsp.diagnostics": true,
@@ -51,9 +51,15 @@
             "packageManager": "renan-r-santos.pixi-code:pixi"
         }
     ],
-    "r.consolePath": "${workspaceFolder}/.pixi/envs/default/bin/R",
-    "r.executablePath": "${workspaceFolder}/.pixi/envs/default/bin/R",
+    "r.consolePath": "${workspaceFolder}/.pixi/envs/eda-and-dev/bin/R",
+    "r.executablePath": "${workspaceFolder}/.pixi/envs/eda-and-dev/bin/R",
     "settings": {
-        "r.interactive.arfPath": "/home/apicomplexa/Documents/projects/lbp-microbio/.pixi/envs/default/bin/arf"
+        "r.interactive.arfPath": "/home/apicomplexa/Documents/projects/lbp-microbio/.pixi/envs/eda-and-dev/bin/arf",
+        "r.consolePath": "${workspaceFolder}/.pixi/envs/eda-and-dev/bin/R",
+        "r.executablePath": "${workspaceFolder}/.pixi/envs/eda-and-dev/bin/R",
+        "r.helpPanel.cacheIndexFiles": "Workspace",
+        "r.lsp.debug": false,
+        "r.lsp.multiServer": false,
+        "r.lsp.use_stdio": true
     }
 }
