@@ -15,7 +15,7 @@ The analysis uses paired-end 16S rRNA gene amplicon sequencing data (V3–V4 reg
 Archive under BioProject PRJNA1225157. The SRA run table was joined to the clinical metadata of the cohort through a
 table that maps the sequencing sample names to the clinical participant identifiers; only participants present in all
 three sources were kept. The resulting sample sheet has one row per sequencing run (SRR accession) and is the single
-source of sample metadata for the workflow. The final dataset contains `r nrow(meta)` samples.
+source of sample metadata for the analyses. The final dataset contains `r nrow(meta)` samples.
 
 ### LBP groups
 
@@ -31,10 +31,9 @@ throughout the report:
 ### Covariates
 
 Models and permutation tests are adjusted for sex (`d_sex`) and, when it has more than one level, `batch`. Batch is
-not a laboratory batch: it is the random batch used for ASV calling, assigned by the workflow rule `AssignBatches`
+not a laboratory batch: it is the random batch used for ASV calling, assigned
 by shuffling the samples into batches of about `r cfg$batch_size` samples (the batch size is enlarged so that the last
-batch holds at least 70% of the nominal size). Covariates with a single level are dropped from every model
-(`model_covariates()`). Here the number of batches is `r n_batches`, so the covariates used are
+batch holds at least 70% of the nominal size). Covariates with a single level are dropped from every model. Here the number of batches is `r n_batches`, so the covariates used are
 `r paste(cov_used, collapse = ", ")`.
 
 ```{r}
@@ -45,8 +44,6 @@ kable(cbind(`LBP tertile` = rownames(tab), tab), row.names = FALSE)
 ```
 
 ## Amplicon processing
-
-All steps are implemented as Snakemake rules (conda environments exported from pixi) and are run on every sample.
 
 1. **Download.** Reads are fetched by run accession with `fasterq-dump` (SRA Toolkit) and compressed with `gzip`.
 2. **Primer removal.** `cutadapt` removes the forward primer `CCTACGGGNGGCWGCAG` (341F) from read 1 and the reverse
@@ -85,7 +82,7 @@ save_figure(reads_loss_plot, "data_reads_loss", fig_dir, width = 12, height = 7)
 
 ## Analysis datasets
 
-The phyloseq object produced by the pipeline (`ps_raw`) holds the ASV count table, taxonomy and sample metadata.
+The ASV count table is combined with taxonomy and sample metadata using phyloseq.
 Five datasets are derived from it and used in the following chapters.
 
 - **ASV (core).** `microbiome::core()` keeps ASVs with at least `r sm$params$core$detection` read(s) in at least

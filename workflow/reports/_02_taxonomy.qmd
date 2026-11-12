@@ -20,28 +20,31 @@ ps_summary <- function(p) {
   )
 }
 
-# Row-bind the result of f(group_column) over both designs; keeps row names as a `Term` column
-by_design <- function(f) {
-  do.call(rbind, lapply(names(designs), function(d) {
-    x <- f(designs[[d]])
-    if (.row_names_info(x) > 0) x <- cbind(Term = rownames(x), x)
-    cbind(Design = legend_titles[[d]], x)
-  })) |> `rownames<-`(NULL)
-}
-
-# Test tables for a distance object and the phyloseq object it was computed from
-betadisper_tables <- function(dist, p) {
+# Summarise the group terms of the dispersion and PERMANOVA tests.
+format_stat <- function(x) formatC(x, digits = 3, format = "g")
+beta_results <- function(dist, p, interpret = TRUE) {
   m <- meta_of(p)
-  res <- lapply(designs, \(g) betadisper_test(dist, m[labels(dist), g]))
-  list(
-    distances = by_design(\(g) res[[match(g, designs)]]$group_distances) |>
-      setNames(c("Design", "Group", "Mean distance")),
-    anova = by_design(\(g) res[[match(g, designs)]]$anova)
-  )
-}
-permanova_table <- function(dist, p) {
-  m <- meta_of(p)
-  by_design(\(g) permanova(dist, m, g, covariates = covariates, permutations = permutations, seed = seed))
+  for (d in names(designs)) {
+    g <- designs[[d]]
+    bd <- betadisper_test(dist, m[labels(dist), g])$anova
+    pm <- permanova(dist, m, g, covariates = covariates, permutations = permutations, seed = seed)
+    p_bd <- bd[1, "Pr(>F)"]
+    p_pm <- pm[g, "Pr(>F)"]
+    cat(sprintf("**%s.** ANOVA of within-group dispersions: p = %s. ", legend_titles[[d]], format_stat(p_bd)))
+    if (interpret) {
+      cat(if (p_bd < alpha) "Within-group dispersions differed significantly. " else "No significant difference in within-group dispersions was detected. ")
+    }
+    cat(sprintf("PERMANOVA: R² = %s, p = %s. ", format_stat(pm[g, "R2"]), format_stat(p_pm)))
+    if (interpret) {
+      if (p_pm < alpha) {
+        cat(sprintf("Community composition differed significantly between groups; the grouping accounted for %s%% of the total variation after adjustment for covariates. ", format_stat(100 * pm[g, "R2"])))
+        if (p_bd < alpha) cat("Because within-group dispersions also differed, the PERMANOVA result may reflect differences in both composition and dispersion. ")
+      } else {
+        cat("No statistically significant difference in beta diversity was detected between groups. ")
+      }
+    }
+    cat("\n\n")
+  }
 }
 
 # Mahalanobis outliers of a PCoA, printed as text
@@ -52,11 +55,14 @@ report_outliers <- function(pcoa) {
 
 alpha_measures <- c("Shannon", "Simpson", "Chao1")
 alpha_df <- function(p) cbind(meta_of(p), estimate_richness(p, measures = alpha_measures))
+significant_chao_p <- function(tests) {
+  paste(format_stat(tests$p.adj[tests$metric == "Chao1" & tests$p.adj < alpha]), collapse = " and ")
+}
 ```
 
 ## Overview
 
-The tables compare the unfiltered ASV table (`ps_raw`) with the core ASV dataset (`ps$asv`) used in all analyses
+The tables compare the unfiltered ASV table with the core ASV dataset used in all analyses
 below (core definition: detection `r sm$params$core$detection`, prevalence `r sm$params$core$prevalence`). Sparsity is
 the fraction of zero entries in the count table.
 
@@ -100,7 +106,7 @@ save_figure(dendrogram_plot, "taxonomy_dendrogram", fig_dir, width = 11, height 
 
 **Normalisation and distance.** Counts were transformed with the DESeq2 variance-stabilising transformation (VST;
 `phyloseq_to_deseq2` with design `~ 1`, size factors estimated with `type = "poscounts"`), and the Euclidean distance
-between samples was computed on the transformed values (rule `VstDistance`).
+between samples was computed on the transformed values.
 
 **Ordination.** Principal coordinates analysis (PCoA) of the distance matrix with `vegan::wcmdscale`. Ellipses
 are 1-SD (bivariate normal) regions of each group, thin lines connect samples to the group centroid, and marginal
@@ -109,7 +115,7 @@ Mahalanobis distance of their scores on the first two axes exceeds the 0.975 qua
 with 2 degrees of freedom. The outlier list depends only on the distance matrix, not on the grouping.
 
 **Dispersion.** Homogeneity of group dispersions was tested with `vegan::betadisper` (distances of samples to
-their group centroid), followed by the F-test of `anova()` on these distances (no permutations).
+their group spatial median), followed by the F-test of `anova()` on these distances (no permutations).
 
 **PERMANOVA.** `vegan::adonis2` with marginal terms (`by = "margin"`), where the group variable is tested after
 adjusting for sex (and for batch when it has more than one level; here the covariates used are
@@ -147,26 +153,9 @@ report_outliers(res_asv_tertile$pcoa)
 ```
 
 ```{r}
-#| label: tax-betadisper-asv
-bd_asv <- betadisper_tables(vst$asv$euclidean_dist, vst$asv$ps_vst)
-```
-
-```{r}
-#| label: tbl-tax-bd-dist-asv
-#| tbl-cap: "Mean distance to group centroid (VST Euclidean distances, core ASVs)."
-kable(bd_asv$distances, digits = 3)
-```
-
-```{r}
-#| label: tbl-tax-bd-anova-asv
-#| tbl-cap: "ANOVA of distances to group centroids (VST Euclidean distances, core ASVs)."
-kable_p(bd_asv$anova, digits = 3)
-```
-
-```{r}
-#| label: tbl-tax-permanova-asv
-#| tbl-cap: "PERMANOVA, marginal terms (VST Euclidean distances, core ASVs); the group variable is adjusted for the covariates."
-kable_p(permanova_table(vst$asv$euclidean_dist, vst$asv$ps_vst), digits = 3)
+#| label: tax-beta-results-asv
+#| results: asis
+beta_results(vst$asv$euclidean_dist, vst$asv$ps_vst, interpret = TRUE)
 ```
 
 ### Genus level
@@ -201,34 +190,18 @@ report_outliers(res_genus_tertile$pcoa)
 ```
 
 ```{r}
-#| label: tax-betadisper-genus
-bd_genus <- betadisper_tables(vst$genus$euclidean_dist, vst$genus$ps_vst)
-```
-
-```{r}
-#| label: tbl-tax-bd-dist-genus
-#| tbl-cap: "Mean distance to group centroid (VST Euclidean distances, genus-level dataset)."
-kable(bd_genus$distances, digits = 3)
-```
-
-```{r}
-#| label: tbl-tax-bd-anova-genus
-#| tbl-cap: "ANOVA of distances to group centroids (VST Euclidean distances, genus-level dataset)."
-kable_p(bd_genus$anova, digits = 3)
-```
-
-```{r}
-#| label: tbl-tax-permanova-genus
-#| tbl-cap: "PERMANOVA, marginal terms (VST Euclidean distances, genus-level dataset); the group variable is adjusted for the covariates."
-kable_p(permanova_table(vst$genus$euclidean_dist, vst$genus$ps_vst), digits = 3)
+#| label: tax-beta-results-genus
+#| results: asis
+beta_results(vst$genus$euclidean_dist, vst$genus$ps_vst, interpret = TRUE)
 ```
 
 ## Alpha diversity
 
 Shannon and Simpson indices and the Chao1 richness estimator were computed on the count tables with
 `phyloseq::estimate_richness`. For ASVs, taxa with zero total counts were pruned first. Groups were compared
-pairwise with the two-sided Wilcoxon rank-sum test (`ggpubr::stat_compare_means`); each pair of groups is tested
-separately and the p-values shown are not adjusted for multiple comparisons. Violins show the distribution, with
+pairwise with the two-sided Wilcoxon rank-sum test. P-values were adjusted with the Benjamini–Hochberg
+procedure across all pairwise group comparisons separately for each index, taxonomic level and grouping design;
+the violin plots show FDR-adjusted p-values. Violins show the distribution, with
 an inner boxplot.
 
 ```{r}
@@ -251,6 +224,7 @@ alpha_genus <- alpha_df(ps_alpha_genus)
 #| fig-width: 15
 #| fig-height: 5
 res <- plot_alpha_violins(alpha_asv, "lbp_tertile", alpha_measures, legend_title = "LBP tertile")
+alpha_asv_tertile_tests <- res$tests
 save_figure(res$plot, "taxonomy_alpha_asv_tertile", fig_dir, width = 15, height = 5)
 ```
 
@@ -260,10 +234,11 @@ save_figure(res$plot, "taxonomy_alpha_asv_tertile", fig_dir, width = 15, height 
 #| fig-width: 15
 #| fig-height: 5
 res <- plot_alpha_violins(alpha_genus, "lbp_tertile", alpha_measures, legend_title = "LBP tertile")
+alpha_genus_tertile_tests <- res$tests
 save_figure(res$plot, "taxonomy_alpha_genus_tertile", fig_dir, width = 15, height = 5)
 ```
 
-Alpha diversity indices by LBP tertile; pairwise Wilcoxon rank-sum tests.
+Alpha diversity indices by LBP tertile; pairwise Wilcoxon rank-sum tests with Benjamini–Hochberg FDR correction.
 
 :::
 
@@ -275,6 +250,7 @@ Alpha diversity indices by LBP tertile; pairwise Wilcoxon rank-sum tests.
 #| fig-width: 15
 #| fig-height: 5
 res <- plot_alpha_violins(alpha_asv, "lbp_normal", alpha_measures, legend_title = "LBP group")
+alpha_asv_binary_tests <- res$tests
 save_figure(res$plot, "taxonomy_alpha_asv_binary", fig_dir, width = 15, height = 5)
 ```
 
@@ -284,12 +260,20 @@ save_figure(res$plot, "taxonomy_alpha_asv_binary", fig_dir, width = 15, height =
 #| fig-width: 15
 #| fig-height: 5
 res <- plot_alpha_violins(alpha_genus, "lbp_normal", alpha_measures, legend_title = "LBP group")
+alpha_genus_binary_tests <- res$tests
 save_figure(res$plot, "taxonomy_alpha_genus_binary", fig_dir, width = 15, height = 5)
 ```
 
-Alpha diversity indices by LBP group; pairwise Wilcoxon rank-sum tests.
+Alpha diversity indices by LBP group; pairwise Wilcoxon rank-sum tests with Benjamini–Hochberg FDR correction.
 
 :::
+
+No significant differences in Shannon or Simpson indices were detected between LBP tertiles or binary LBP
+groups at either the ASV or genus level after FDR correction. These results provide no evidence of differences
+in diversity combining richness and evenness (Shannon) or diversity weighted towards abundant taxa (Simpson).
+In contrast, Chao1, an estimator of richness that accounts for rare taxa, differed significantly between ASV-level
+tertiles in comparisons involving the Normal LBP group (FDR-adjusted p = `r significant_chao_p(alpha_asv_tertile_tests)`), and between binary
+LBP groups at both the ASV (FDR-adjusted p = `r significant_chao_p(alpha_asv_binary_tests)`) and genus (FDR-adjusted p = `r significant_chao_p(alpha_genus_binary_tests)`) levels.
 
 ## Hill numbers
 
@@ -321,6 +305,9 @@ save_figure(res$plot, "taxonomy_hill_binary", fig_dir, width = 7, height = 5)
 Hill number profiles of core ASVs (thin lines: samples, thick lines: group medians).
 
 :::
+
+The group diversity profiles largely overlapped across Hill orders, consistent with the lack of significant
+Shannon and Simpson differences. This visual overlap does not exclude the richness differences detected by Chao1.
 
 ## Sensitivity analysis: rarefaction and Bray–Curtis distance
 
@@ -385,26 +372,9 @@ report_outliers(res_rare_asv_tertile$pcoa)
 ```
 
 ```{r}
-#| label: tax-rare-betadisper-asv
-bd_rare_asv <- betadisper_tables(rare$asv$dist, rare$asv$ps)
-```
-
-```{r}
-#| label: tbl-tax-rare-bd-dist-asv
-#| tbl-cap: "Mean distance to group centroid (Bray–Curtis, rarefied core ASVs)."
-kable(bd_rare_asv$distances, digits = 3)
-```
-
-```{r}
-#| label: tbl-tax-rare-bd-anova-asv
-#| tbl-cap: "ANOVA of distances to group centroids (Bray–Curtis, rarefied core ASVs)."
-kable_p(bd_rare_asv$anova, digits = 3)
-```
-
-```{r}
-#| label: tbl-tax-rare-permanova-asv
-#| tbl-cap: "PERMANOVA, marginal terms (Bray–Curtis, rarefied core ASVs); the group variable is adjusted for the covariates."
-kable_p(permanova_table(rare$asv$dist, rare$asv$ps), digits = 3)
+#| label: tax-beta-results-rare-asv
+#| results: asis
+beta_results(rare$asv$dist, rare$asv$ps, interpret = FALSE)
 ```
 
 ### Genus level
@@ -455,24 +425,7 @@ report_outliers(res_rare_genus_tertile$pcoa)
 ```
 
 ```{r}
-#| label: tax-rare-betadisper-genus
-bd_rare_genus <- betadisper_tables(rare$genus$dist, rare$genus$ps)
-```
-
-```{r}
-#| label: tbl-tax-rare-bd-dist-genus
-#| tbl-cap: "Mean distance to group centroid (Bray–Curtis, rarefied genus-level counts)."
-kable(bd_rare_genus$distances, digits = 3)
-```
-
-```{r}
-#| label: tbl-tax-rare-bd-anova-genus
-#| tbl-cap: "ANOVA of distances to group centroids (Bray–Curtis, rarefied genus-level counts)."
-kable_p(bd_rare_genus$anova, digits = 3)
-```
-
-```{r}
-#| label: tbl-tax-rare-permanova-genus
-#| tbl-cap: "PERMANOVA, marginal terms (Bray–Curtis, rarefied genus-level counts); the group variable is adjusted for the covariates."
-kable_p(permanova_table(rare$genus$dist, rare$genus$ps), digits = 3)
+#| label: tax-beta-results-rare-genus
+#| results: asis
+beta_results(rare$genus$dist, rare$genus$ps, interpret = FALSE)
 ```

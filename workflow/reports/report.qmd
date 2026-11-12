@@ -2,6 +2,9 @@
 title: "Gut microbiome and lipopolysaccharide-binding protein"
 subtitle: "16S rRNA V3–V4 amplicon analysis, PRJNA1225157"
 date: today
+execute:
+  echo: false
+  message: false
 params:
   # Written by rule RenderReport (workflow/scripts/render_report.R): list(input, output, params) of the rule.
   # The default lets the report be re-rendered by hand after one workflow run.

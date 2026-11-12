@@ -244,13 +244,8 @@ da_confirmed_top <- function(dataset, design) {
     ungroup()
 }
 
-#' Print the n_significant, overlap and confirmed-feature tables of one dataset x design.
+#' Print confirmed features for one dataset and design.
 da_maaslin2_tables <- function(dataset, design) {
-  cat("Number of significant features per method and run:\n\n")
-  print(knitr::kable(da_n_significant_wide(dataset, design)))
-  cat("\n\nOverlap between each MaAsLin2 run and DESeq2:\n\n")
-  print(knitr::kable(da_overlap_wide(dataset, design)))
-  cat("\n\n")
   conf <- da_confirmed_top(dataset, design)
   if (nrow(conf) == 0) {
     cat("No features confirmed by both methods.\n\n")

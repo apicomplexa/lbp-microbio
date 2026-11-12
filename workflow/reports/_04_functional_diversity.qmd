@@ -47,38 +47,15 @@ fdiv_outliers <- function(res) {
   cat(if (length(out) == 0) "none" else paste(out, collapse = ", "), "\n")
 }
 
-fdiv_betadisper <- function(dataset) {
-  dist <- vst[[dataset]]$euclidean_dist
-  m <- data.frame(sample_data(ps[[dataset]]))[labels(dist), ]
-  for (design in names(designs)) {
-    bd <- betadisper_test(dist, m[[designs[[design]]]])
-    cat("\n\n**", designs[[design]], "**\n\nMean distance to the group centroid:\n\n", sep = "")
-    fdiv_kable(bd$group_distances)
-    cat("\n\nMarginal ANOVA of the distances:\n\n")
-    fdiv_kable(bd$anova)
-  }
-  cat("\n\n")
-}
-
-fdiv_permanova <- function(dataset) {
-  m <- data.frame(sample_data(ps[[dataset]]))
-  for (design in names(designs)) {
-    cat("\n\n**", designs[[design]], "**\n\n", sep = "")
-    fdiv_kable(permanova(vst[[dataset]]$euclidean_dist, m, designs[[design]],
-      covariates = covariates, permutations = permutations, seed = seed
-    ))
-  }
-  cat("\n\n")
-}
 ```
 
 ## Methods
 
 Functional profiles were predicted from the 16S data with PICRUSt2 (version `r fdiv_picrust_version`) run on all ASVs and their counts, with a maximum nearest-sequenced-taxon index (NSTI) of `r fdiv_max_nsti`. The unstratified KEGG Orthology (KO) and MetaCyc pathway abundance tables were used.
 
-KEGG pathway abundances were derived from the KO table. The KO-to-pathway map was parsed from the KEGG Orthology hierarchy (`ko00001.keg`, last updated `r fdiv_kegg_version`), keeping only the C-level entries that carry a `[PATH:...]` annotation. For every pathway and sample, the KOs of the pathway that are present in the KO table were ranked by abundance and the mean of the upper half (`ceiling(n / 2)` KOs) was taken (upper-half-mean aggregation); pathways with fewer than `r fdiv_min_kos` KOs found in the table were dropped. KEGG categories listed in the configuration (`analysis.kegg_exclude_categories`: `r paste(fdiv_exclude, collapse = ", ")`) were then excluded.
+KEGG pathway abundances were derived from the KO table. The KO-to-pathway map was parsed from the KEGG Orthology hierarchy (last updated `r fdiv_kegg_version`). For every pathway and sample, the KOs of the pathway that are present in the KO table were ranked by abundance and the mean of the upper half (half of the KOs, rounded up) was taken (upper-half-mean aggregation); pathways with fewer than `r fdiv_min_kos` KOs found in the table were dropped. KEGG categories (`r paste(fdiv_exclude, collapse = ", ")`) were then excluded.
 
-Each dataset (KO, MetaCyc, KEGG pathways) was treated like the taxonomic datasets in the taxonomy chapter, which describes the methods in full. In brief: counts were transformed with the DESeq2 variance-stabilizing transformation (size factors by `poscounts`) and sample distances were Euclidean distances on the transformed values. Samples were clustered with Ward's method (`ward.D2`) and shown as dendrograms with colour strips for LBP tertile, LBP group and sex, and the relative abundance of the 20 most abundant features. Principal coordinates analysis (PCoA) was coloured by each design variable; samples were flagged as outliers when the squared Mahalanobis distance of their first two PCoA scores exceeded the 0.975 quantile of the chi-square distribution with 2 degrees of freedom. Homogeneity of group dispersions was tested with `vegan::betadisper` (marginal ANOVA), and group differences were tested with marginal PERMANOVA (`vegan::adonis2`, `r permutations` permutations, seed `r seed`) with the group variable and the covariates `r paste(covariates, collapse = ", ")` (single-level covariates are dropped). The designs are `lbp_tertile` (three tertiles) and `lbp_normal` (normal vs. abnormal LBP).
+Each dataset (KO, MetaCyc, KEGG pathways) was treated like the taxonomic datasets in the taxonomy chapter, which describes the methods in full. In brief: counts were transformed with the DESeq2 variance-stabilizing transformation (size factors by `poscounts`) and sample distances were Euclidean distances on the transformed values. Samples were clustered with Ward's method (`ward.D2`) and shown as dendrograms with colour strips for LBP tertile, LBP group and sex, and the relative abundance of the 20 most abundant features. Principal coordinates analysis (PCoA) was coloured by each design variable; samples were flagged as outliers when the squared Mahalanobis distance of their first two PCoA scores exceeded the 0.975 quantile of the chi-square distribution with 2 degrees of freedom. Homogeneity of group dispersions was tested with `vegan::betadisper` (marginal ANOVA), and group differences were tested with marginal PERMANOVA (`vegan::adonis2`, `r permutations` permutations, seed `r seed`) with the group variable and the covariates `r paste(covariates, collapse = ", ")` (single-level covariates are dropped). The designs are LBP tertiles and binary LBP groups (normal vs. abnormal LBP).
 
 ## Datasets
 
@@ -96,102 +73,6 @@ knitr::kable(n_feat, caption = "Number of features and samples in each functiona
 #| label: fdiv-n-pathways
 cat_tab <- as.data.frame(table(Category = tax_table(ps$kegg)[, "Category"]), responseName = "Pathways")
 knitr::kable(cat_tab, caption = "Number of KEGG pathways per category after exclusion.")
-```
-
-## KO
-
-### Dendrogram
-
-```{r}
-#| label: fdiv-ko-dendrogram
-#| fig-width: 10
-#| fig-height: 8
-#| fig-cap: "Sample dendrogram (KO, VST Euclidean distance, Ward's method) with strips for LBP tertile, LBP group and sex, and relative abundance of the 20 most abundant features."
-fdiv_dendrogram("ko")
-```
-
-### PCoA
-
-```{r}
-#| label: fig-fdiv-ko-pcoa
-#| fig-cap: "PCoA of KO (VST Euclidean distance), coloured by LBP tertile and LBP group."
-#| fig-subcap: ["LBP tertile", "LBP group"]
-#| layout-ncol: 2
-#| fig-width: 7
-#| fig-height: 7
-res_tertile <- fdiv_pcoa("ko", "tertile")
-res_binary <- fdiv_pcoa("ko", "binary")
-```
-
-Outlier samples (Mahalanobis distance on the first two PCoA axes):
-
-```{r}
-#| label: fdiv-ko-outliers
-fdiv_outliers(res_tertile)
-```
-
-### Dispersion (betadisper)
-
-```{r}
-#| label: fdiv-ko-betadisper
-#| results: asis
-fdiv_betadisper("ko")
-```
-
-### PERMANOVA
-
-```{r}
-#| label: fdiv-ko-permanova
-#| results: asis
-fdiv_permanova("ko")
-```
-
-## MetaCyc pathways
-
-### Dendrogram
-
-```{r}
-#| label: fdiv-metacyc-dendrogram
-#| fig-width: 10
-#| fig-height: 8
-#| fig-cap: "Sample dendrogram (MetaCyc pathways, VST Euclidean distance, Ward's method) with strips for LBP tertile, LBP group and sex, and relative abundance of the 20 most abundant features."
-fdiv_dendrogram("metacyc")
-```
-
-### PCoA
-
-```{r}
-#| label: fig-fdiv-metacyc-pcoa
-#| fig-cap: "PCoA of MetaCyc pathways (VST Euclidean distance), coloured by LBP tertile and LBP group."
-#| fig-subcap: ["LBP tertile", "LBP group"]
-#| layout-ncol: 2
-#| fig-width: 7
-#| fig-height: 7
-res_tertile <- fdiv_pcoa("metacyc", "tertile")
-res_binary <- fdiv_pcoa("metacyc", "binary")
-```
-
-Outlier samples (Mahalanobis distance on the first two PCoA axes):
-
-```{r}
-#| label: fdiv-metacyc-outliers
-fdiv_outliers(res_tertile)
-```
-
-### Dispersion (betadisper)
-
-```{r}
-#| label: fdiv-metacyc-betadisper
-#| results: asis
-fdiv_betadisper("metacyc")
-```
-
-### PERMANOVA
-
-```{r}
-#| label: fdiv-metacyc-permanova
-#| results: asis
-fdiv_permanova("metacyc")
 ```
 
 ## KEGG pathways
@@ -226,18 +107,8 @@ Outlier samples (Mahalanobis distance on the first two PCoA axes):
 fdiv_outliers(res_tertile)
 ```
 
-### Dispersion (betadisper)
-
 ```{r}
-#| label: fdiv-kegg-betadisper
+#| label: fdiv-kegg-beta-results
 #| results: asis
-fdiv_betadisper("kegg")
-```
-
-### PERMANOVA
-
-```{r}
-#| label: fdiv-kegg-permanova
-#| results: asis
-fdiv_permanova("kegg")
+beta_results(vst$kegg$euclidean_dist, ps$kegg)
 ```

@@ -34,18 +34,14 @@ features with |log2FC| > `r lfc_threshold` as guides.
 
 **MaAsLin2.** To check sensitivity to the choice of method, `Maaslin2` was run on the same count tables for every
 combination of the model (`r paste(maaslin2_models, collapse = ", ")`), normalization
-(`r paste(maaslin2_norms, collapse = ", ")`) and transform (`r paste(maaslin2_transforms, collapse = ", ")`) listed
-in the workflow configuration, giving `r length(unlist(sm$params$maaslin2_runs))` runs per dataset and design
-(run names are `model_normalization_transform`). Fixed effects were the group variable plus the covariates, with
+(`r paste(maaslin2_norms, collapse = ", ")`) and transform (`r paste(maaslin2_transforms, collapse = ", ")`) specified here, giving `r length(unlist(sm$params$maaslin2_runs))` runs per dataset and design. Fixed effects were the group variable plus the covariates, with
 `min_prevalence = 0` and `standardize = FALSE`; a feature is significant when q < `r alpha`.
 
 **Concordance.** A feature is regarded as confirmed when it is significant in DESeq2 and in a MaAsLin2 run for the same
 contrast and the sign of the effect (`log2FoldChange` and MaAsLin2 `coef`) agrees.
 
-All computations were done by the Snakemake rules; this chapter shows the stored tables. Full tables are in
-`results/da/<dataset>/<design>/` (`deseq2.tsv`, `maaslin2.tsv`, `n_significant.tsv`, `overlap.tsv`,
-`overlap_features.tsv`); tables below are cut to the `r top_n` most significant rows. Dot charts show at most the
-`r top_n` features with the lowest `padj`.
+Tables show features confirmed by both methods (up to `r top_n` per contrast). Dot charts show at most
+`r top_n` features with the lowest adjusted p-values.
 
 ## DESeq2 volcano plots
 
@@ -72,16 +68,6 @@ da_dotchart_panels("asv", prefix = "da")
 
 ### Tertile design
 
-#### DESeq2
-
-```{r}
-#| label: da-asv-tertile-deseq2
-#| results: asis
-cat(da_deseq2_md("asv", "tertile", prefix = "da", what = "ASVs"))
-```
-
-#### MaAsLin2
-
 ```{r}
 #| label: da-asv-tertile-maaslin2
 #| results: asis
@@ -89,16 +75,6 @@ da_maaslin2_tables("asv", "tertile")
 ```
 
 ### Binary design
-
-#### DESeq2
-
-```{r}
-#| label: da-asv-binary-deseq2
-#| results: asis
-cat(da_deseq2_md("asv", "binary", prefix = "da", what = "ASVs"))
-```
-
-#### MaAsLin2
 
 ```{r}
 #| label: da-asv-binary-maaslin2
@@ -120,16 +96,6 @@ da_dotchart_panels("genus", prefix = "da")
 
 ### Tertile design
 
-#### DESeq2
-
-```{r}
-#| label: da-genus-tertile-deseq2
-#| results: asis
-cat(da_deseq2_md("genus", "tertile", prefix = "da", what = "genera"))
-```
-
-#### MaAsLin2
-
 ```{r}
 #| label: da-genus-tertile-maaslin2
 #| results: asis
@@ -137,16 +103,6 @@ da_maaslin2_tables("genus", "tertile")
 ```
 
 ### Binary design
-
-#### DESeq2
-
-```{r}
-#| label: da-genus-binary-deseq2
-#| results: asis
-cat(da_deseq2_md("genus", "binary", prefix = "da", what = "genera"))
-```
-
-#### MaAsLin2
 
 ```{r}
 #| label: da-genus-binary-maaslin2
