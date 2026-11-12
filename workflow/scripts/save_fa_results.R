@@ -8,7 +8,7 @@ pathway_out <- gzfile(snakemake@input$pathways) |> read.table(sep = "\t", header
 
 saveRDS(
   phyloseq(
-    otu_table(snakemake@input$ko_out, TRUE),
+    otu_table(ko_out, TRUE),
     sample_data(ps_raw)
   ),
   snakemake@output$ps_ko
@@ -16,7 +16,7 @@ saveRDS(
 
 saveRDS(
   phyloseq(
-    otu_table(snakemake@input$pathway_out, TRUE),
+    otu_table(pathway_out, TRUE),
     sample_data(ps_raw)
   ),
   snakemake@output$ps_metacyc

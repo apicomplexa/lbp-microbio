@@ -14,3 +14,14 @@ rule DownloadSilva:
         ensure(config["resources"]["silva_db"], sha256=config["resources"]["silva_db_sha256"]),
     shell:
         "cp {input} {output}"
+
+
+rule DownloadKeggHierarchy:
+    input:
+        # KEGG rebuilds this file daily, so there is no checksum to pin; the local copy is kept as is
+        # (its "#Last updated" line records the version) and fetched only when missing
+        ancient(storage.http(config["resources"]["kegg_ko_url"])),
+    output:
+        config["resources"]["kegg_ko"],
+    shell:
+        "cp {input} {output}"

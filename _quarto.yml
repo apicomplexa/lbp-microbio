@@ -1,4 +1,4 @@
-# Quarto project settings for every .qmd in the repo (workflow/report/, notebooks).
+# Quarto project settings for every .qmd in the repo (workflow/reports/, notebooks).
 # execute-dir: project -> code chunks run from the repo root, so paths like
 # "results/..." and "workflow/scripts/common/..." work in reports and rules alike.
 project:
@@ -22,15 +22,12 @@ format:
     highlight-style: github
     code-fold: true
     smooth-scroll: true
-  # PDF needs a TeX distribution: `pixi run -e eda-and-dev quarto install tinytex`
-  pdf:
-    documentclass: scrreprt
-    classoption: [oneside, a4paper]
+  # PDF through Typst, which ships with Quarto: no TeX distribution needed
+  typst:
     papersize: a4
-    geometry: [top=1.5cm, bottom=1.5cm, left=1.5cm, right=1.5cm]
+    margin:
+      x: 1.5cm
+      y: 1.5cm
     fontsize: 11pt
-    linestretch: 1.35
-    colorlinks: true
-    header-includes: |
-      \usepackage{booktabs}
-      \usepackage{longtable}
+    section-numbering: 1.1.1
+    echo: false # code is folded in HTML; the PDF shows results only

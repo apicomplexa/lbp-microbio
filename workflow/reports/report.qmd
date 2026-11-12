@@ -1,0 +1,77 @@
+---
+title: "Gut microbiome and lipopolysaccharide-binding protein"
+subtitle: "16S rRNA V3–V4 amplicon analysis, PRJNA1225157"
+date: today
+params:
+  # Written by rule RenderReport (workflow/scripts/render_report.R): list(input, output, params) of the rule.
+  # The default lets the report be re-rendered by hand after one workflow run.
+  snakemake: data/temp/report/snakemake.rds
+---
+
+```{r}
+#| label: setup
+#| include: false
+suppressPackageStartupMessages({
+  library(phyloseq)
+  library(microbiome)
+  library(vegan)
+  library(dplyr)
+  library(ggplot2)
+  library(knitr)
+})
+
+sm <- readRDS(params$snakemake)
+# Absolute paths: chunks built with knitr::knit_child() run from the .qmd directory, not the project root
+sm$input <- lapply(sm$input, \(p) normalizePath(p, mustWork = FALSE))
+sm$output <- lapply(sm$output, \(p) normalizePath(p, mustWork = FALSE))
+
+source("workflow/scripts/model_utils.R")
+source("workflow/scripts/beta_stats.R")
+source("workflow/scripts/plots/plots_pallet.R")
+source("workflow/scripts/plots/save_figure.R")
+source("workflow/scripts/plots/dendrogram.R")
+source("workflow/scripts/plots/pcoa.R")
+source("workflow/scripts/plots/alpha_violins.R")
+source("workflow/scripts/plots/hill_curves.R")
+source("workflow/scripts/plots/da_dotchart.R")
+source("workflow/scripts/plots/volcano.R")
+
+seed <- as.integer(sm$params$seed) # integer: inline R would print 8.092003e+06
+alpha <- sm$params$alpha
+lfc_threshold <- sm$params$lfc_threshold
+permutations <- as.integer(sm$params$permutations)
+top_n <- sm$params$top_n
+reference <- sm$params$reference
+covariates <- sm$params$covariates
+designs <- unlist(sm$params$designs) # c(tertile = "lbp_tertile", binary = "lbp_normal")
+fig_dir <- sm$output$figures
+
+ps_raw <- readRDS(sm$input$ps_raw)
+datasets <- c("asv", "genus", "ko", "metacyc", "kegg")
+ps <- setNames(lapply(datasets, \(d) readRDS(sm$input[[paste0("ps_", d)]])), datasets)
+vst <- setNames(lapply(datasets, \(d) readRDS(sm$input[[paste0("vst_", d)]])), datasets)
+meta <- data.frame(sample_data(ps$asv))
+
+# kable() with p-value columns kept readable: digits = 3 would print small p-values as 0.000
+kable_p <- function(x, digits = 3, ...) {
+  x <- as.data.frame(x, check.names = FALSE)
+  p_cols <- grepl("^(p|pvalue|padj|pval|qval|min_qval)$|^Pr\\(", names(x))
+  x[p_cols] <- lapply(x[p_cols], \(v) ifelse(is.na(v), NA, formatC(v, digits = 3, format = "g")))
+  knitr::kable(x, digits = digits, ...)
+}
+
+# One of the DA tables of rule DaSummary / DESeq2, e.g. da_table("genus", "tertile", "overlap")
+da_table <- function(dataset, design, table) {
+  read.delim(sm$input[[paste("da", dataset, design, table, sep = "_")]], check.names = FALSE)
+}
+```
+
+{{< include _01_data.qmd >}}
+
+{{< include _02_taxonomy.qmd >}}
+
+{{< include _03_differential_abundance.qmd >}}
+
+{{< include _04_functional_diversity.qmd >}}
+
+{{< include _05_functional_da.qmd >}}

@@ -99,6 +99,9 @@ pre-commit = ">=4.7.0,<5"
 nbstripout = ">=0.9.1,<0.10"
 arf = { version = ">=0.6.0,<0.7", channel = "conda-forge" }
 
+[feature.ddm.dependencies]
+bioconductor-dirichletmultinomial = { channel = "bioconda" }
+
 # ---------------------------------------------------------------------------
 # Environments. A shared solve-group guarantees that a package present in
 # several envs has the *same* version everywhere, so code developed in the
@@ -114,6 +117,10 @@ dada2-pipe = { features = [ "dada2" ], no-default-feature = true, solve-group = 
 dada2-save = { features = [ "r", "dada2", "ps" ], no-default-feature = true, solve-group = "main"  }
 func = { features = [ "fa" ], no-default-feature = true }
 save-func = { features = [ "r", "ps" ], no-default-feature = true, solve-group = "main"  }
+prep-ps = { features = [ "r", "ps", "eco" ], no-default-feature = true, solve-group = "main" }
+da-deseq2 = { features = [ "r", "ps", "deseq2" ], no-default-feature = true, solve-group = "main" }
+da-maaslin2 = { features = [ "r", "ps", "maaslin" ], no-default-feature = true, solve-group = "main" }
+report = { features = [ "r", "plots", "ps", "eco", "report" ], no-default-feature = true, solve-group = "main" }
 
 # ---------------------------------------------------------------------------
 # Tasks. Extra CLI args are appended, e.g. `pixi run workflow --cores 16`.

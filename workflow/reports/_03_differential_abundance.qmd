@@ -1,0 +1,155 @@
+# Differential abundance: taxa
+
+```{r}
+#| label: da-setup
+#| include: false
+source("workflow/scripts/da_report.R")
+used_covariates <- suppressMessages(model_covariates(meta, covariates))
+tertile_contrasts <- paste(
+  paste0("`", contrast_name(setdiff(levels(meta$lbp_tertile), reference), reference), "`"),
+  collapse = " and "
+)
+maaslin2_parts <- strsplit(unlist(sm$params$maaslin2_runs), "_")
+maaslin2_models <- unique(sapply(maaslin2_parts, `[`, 1))
+maaslin2_norms <- unique(sapply(maaslin2_parts, `[`, 2))
+maaslin2_transforms <- unique(sapply(maaslin2_parts, `[`, 3))
+```
+
+## Methods
+
+Differential abundance of taxa between LBP groups was tested on two datasets: the core ASVs (detection 1, prevalence
+`r sm$params$core$prevalence`) and the same ASVs agglomerated to genus (`phyloseq::tax_glom()` with `NArm = FALSE`).
+Genus groups without a genus assignment are named "Unclassified <lowest known higher rank>"; they are synthetic groups
+of otherwise unrelated ASVs. Two designs were used: `tertile` (variable `lbp_tertile`; contrasts
+`r tertile_contrasts`) and `binary`
+(variable `lbp_normal`; contrast `r contrast_name("Abnormal LBP", reference)`). The reference level is "`r reference`".
+Covariates declared for the models: `r paste(covariates, collapse = ", ")`; covariates with a single level are dropped
+automatically, so the models fitted here contain `r paste(used_covariates, collapse = ", ")`.
+
+**DESeq2.** The raw count table was fitted with the design `~ covariates + group` (`DESeq2::DESeq()`), using
+`poscounts` size factors (suitable for sparse tables with many zeros), a Wald test and a parametric dispersion fit.
+Each contrast was extracted explicitly against the reference level with `cooksCutoff = FALSE`. P-values were adjusted
+by the Benjamini-Hochberg procedure and a feature is called significant at padj < `r alpha`. Volcano plots mark
+features with |log2FC| > `r lfc_threshold` as guides.
+
+**MaAsLin2.** To check sensitivity to the choice of method, `Maaslin2` was run on the same count tables for every
+combination of the model (`r paste(maaslin2_models, collapse = ", ")`), normalization
+(`r paste(maaslin2_norms, collapse = ", ")`) and transform (`r paste(maaslin2_transforms, collapse = ", ")`) listed
+in the workflow configuration, giving `r length(unlist(sm$params$maaslin2_runs))` runs per dataset and design
+(run names are `model_normalization_transform`). Fixed effects were the group variable plus the covariates, with
+`min_prevalence = 0` and `standardize = FALSE`; a feature is significant when q < `r alpha`.
+
+**Concordance.** A feature is regarded as confirmed when it is significant in DESeq2 and in a MaAsLin2 run for the same
+contrast and the sign of the effect (`log2FoldChange` and MaAsLin2 `coef`) agrees.
+
+All computations were done by the Snakemake rules; this chapter shows the stored tables. Full tables are in
+`results/da/<dataset>/<design>/` (`deseq2.tsv`, `maaslin2.tsv`, `n_significant.tsv`, `overlap.tsv`,
+`overlap_features.tsv`); tables below are cut to the `r top_n` most significant rows. Dot charts show at most the
+`r top_n` features with the lowest `padj`.
+
+## DESeq2 volcano plots
+
+```{r}
+#| label: fig-da-volcano-panels
+#| fig-cap: !expr sprintf("Taxon differential abundance. Columns show Low vs Normal (A, D), High vs Normal (B, E), and Abnormal vs Normal LBP (C, F); rows show ASVs (A–C) and genera (D–F). The axes show log2 fold change and −log10 adjusted p-value. Labels identify up to ten significant features with the lowest padj per panel (padj < %s); dashed lines mark padj = %s and |log2FC| = %s.", alpha, alpha, lfc_threshold)
+#| fig-width: 8
+#| fig-height: 7
+#| out-width: 100%
+da_volcano_panels(c("asv", "genus"), c("ASV", "Genus"), prefix = "da")
+```
+
+## ASV level
+
+```{r}
+#| label: fig-da-asv-dotchart-panels
+#| fig-cap: !expr sprintf("Log2 fold change of the most significant ASVs (padj < %s, at most %s per contrast). Panels show Low vs Normal (A), High vs Normal (B), and Abnormal vs Normal LBP (C). An empty panel indicates that no features met the significance threshold.", alpha, top_n)
+#| fig-width: 8
+#| fig-height: !expr da_dotchart_panel_height("asv")
+#| out-width: 100%
+da_dotchart_panels("asv", prefix = "da")
+```
+
+
+### Tertile design
+
+#### DESeq2
+
+```{r}
+#| label: da-asv-tertile-deseq2
+#| results: asis
+cat(da_deseq2_md("asv", "tertile", prefix = "da", what = "ASVs"))
+```
+
+#### MaAsLin2
+
+```{r}
+#| label: da-asv-tertile-maaslin2
+#| results: asis
+da_maaslin2_tables("asv", "tertile")
+```
+
+### Binary design
+
+#### DESeq2
+
+```{r}
+#| label: da-asv-binary-deseq2
+#| results: asis
+cat(da_deseq2_md("asv", "binary", prefix = "da", what = "ASVs"))
+```
+
+#### MaAsLin2
+
+```{r}
+#| label: da-asv-binary-maaslin2
+#| results: asis
+da_maaslin2_tables("asv", "binary")
+```
+
+## Genus level
+
+```{r}
+#| label: fig-da-genus-dotchart-panels
+#| fig-cap: !expr sprintf("Log2 fold change of the most significant genera (padj < %s, at most %s per contrast). Panels show Low vs Normal (A), High vs Normal (B), and Abnormal vs Normal LBP (C). An empty panel indicates that no features met the significance threshold.", alpha, top_n)
+#| fig-width: 8
+#| fig-height: !expr da_dotchart_panel_height("genus")
+#| out-width: 100%
+da_dotchart_panels("genus", prefix = "da")
+```
+
+
+### Tertile design
+
+#### DESeq2
+
+```{r}
+#| label: da-genus-tertile-deseq2
+#| results: asis
+cat(da_deseq2_md("genus", "tertile", prefix = "da", what = "genera"))
+```
+
+#### MaAsLin2
+
+```{r}
+#| label: da-genus-tertile-maaslin2
+#| results: asis
+da_maaslin2_tables("genus", "tertile")
+```
+
+### Binary design
+
+#### DESeq2
+
+```{r}
+#| label: da-genus-binary-deseq2
+#| results: asis
+cat(da_deseq2_md("genus", "binary", prefix = "da", what = "genera"))
+```
+
+#### MaAsLin2
+
+```{r}
+#| label: da-genus-binary-maaslin2
+#| results: asis
+da_maaslin2_tables("genus", "binary")
+```

@@ -1,0 +1,143 @@
+# Differential abundance: predicted functions
+
+```{r}
+#| label: fda-setup
+#| include: false
+source("workflow/scripts/da_report.R")
+used_covariates <- suppressMessages(model_covariates(meta, covariates))
+maaslin2_parts <- strsplit(unlist(sm$params$maaslin2_runs), "_")
+maaslin2_models <- unique(sapply(maaslin2_parts, `[`, 1))
+maaslin2_norms <- unique(sapply(maaslin2_parts, `[`, 2))
+maaslin2_transforms <- unique(sapply(maaslin2_parts, `[`, 3))
+```
+
+## Methods
+
+Differential abundance was tested on two PICRUSt2 predictions: KEGG Orthology (KO) abundances and KEGG pathway
+abundances. KEGG pathway abundances are upper-half means of the KO abundances belonging to each pathway (chapter 4),
+after excluding the categories listed in the workflow configuration. MetaCyc pathway abundances are not tested. The designs, reference
+level ("`r reference`"), covariates (`r paste(used_covariates, collapse = ", ")` after dropping single-level ones) and
+significance threshold (`r alpha`) are the same as for the taxa.
+
+**DESeq2.** PICRUSt2 predictions are not integers, whereas DESeq2 needs counts. As in the original analysis, the tables
+were passed to `phyloseq_to_deseq2()` unchanged and DESeq2 truncated them to integers (message "converting counts to
+integer mode"). The model was `~ covariates + group` with `poscounts` size factors, Wald test, parametric fit,
+explicit contrasts against the reference and `cooksCutoff = FALSE`; p-values were Benjamini-Hochberg adjusted
+(padj < `r alpha`).
+
+**MaAsLin2.** The same grid of runs as for taxa: model (`r paste(maaslin2_models, collapse = ", ")`), normalization
+(`r paste(maaslin2_norms, collapse = ", ")`) and transform (`r paste(maaslin2_transforms, collapse = ", ")`), i.e.
+`r length(unlist(sm$params$maaslin2_runs))` runs per dataset and design, with `min_prevalence = 0`,
+`standardize = FALSE` and q < `r alpha`. A feature is confirmed when it is significant in DESeq2 and in a MaAsLin2
+run for the same contrast with the same sign of effect.
+
+Full tables are in `results/da/<dataset>/<design>/`; tables below are cut to the `r top_n` most significant rows and
+dot charts show at most the `r top_n` features with the lowest `padj`. KO features are labelled by gene symbol and KO
+id and coloured by contrast; pathways are labelled by name and coloured by KEGG subcategory.
+
+## DESeq2 volcano plots
+
+```{r}
+#| label: fig-fda-volcano-panels
+#| fig-cap: !expr sprintf("Predicted-function differential abundance. Columns show Low vs Normal (A, D), High vs Normal (B, E), and Abnormal vs Normal LBP (C, F); rows show KOs (A–C) and KEGG pathways (D–F). The axes show log2 fold change and −log10 adjusted p-value. Labels identify up to ten significant features with the lowest padj per panel (padj < %s); dashed lines mark padj = %s and |log2FC| = %s.", alpha, alpha, lfc_threshold)
+#| fig-width: 8
+#| fig-height: 7
+#| out-width: 100%
+da_volcano_panels(c("ko", "kegg"), c("KO", "KEGG pathway"), prefix = "functional_da")
+```
+
+## KEGG Orthology
+
+```{r}
+#| label: fig-fda-ko-dotchart-panels
+#| fig-cap: !expr sprintf("Log2 fold change of the most significant KOs (padj < %s, at most %s per contrast). Panels show Low vs Normal (A), High vs Normal (B), and Abnormal vs Normal LBP (C). An empty panel indicates that no features met the significance threshold.", alpha, top_n)
+#| fig-width: 8
+#| fig-height: !expr da_dotchart_panel_height("ko")
+#| out-width: 100%
+da_dotchart_panels("ko", prefix = "functional_da")
+```
+
+
+### Tertile design
+
+#### DESeq2
+
+```{r}
+#| label: fda-ko-tertile-deseq2
+#| results: asis
+cat(da_deseq2_md("ko", "tertile", prefix = "functional_da", what = "KOs"))
+```
+
+#### MaAsLin2
+
+```{r}
+#| label: fda-ko-tertile-maaslin2
+#| results: asis
+da_maaslin2_tables("ko", "tertile")
+```
+
+### Binary design
+
+#### DESeq2
+
+```{r}
+#| label: fda-ko-binary-deseq2
+#| results: asis
+cat(da_deseq2_md("ko", "binary", prefix = "functional_da", what = "KOs"))
+```
+
+#### MaAsLin2
+
+```{r}
+#| label: fda-ko-binary-maaslin2
+#| results: asis
+da_maaslin2_tables("ko", "binary")
+```
+
+## KEGG pathways
+
+```{r}
+#| label: fig-fda-kegg-dotchart-panels
+#| fig-cap: !expr sprintf("Log2 fold change of the most significant KEGG pathways (padj < %s, at most %s per contrast). Panels show Low vs Normal (A), High vs Normal (B), and Abnormal vs Normal LBP (C). An empty panel indicates that no features met the significance threshold.", alpha, top_n)
+#| fig-width: 8
+#| fig-height: !expr da_dotchart_panel_height("kegg", vertical = TRUE)
+#| out-width: 100%
+da_dotchart_panels("kegg", prefix = "functional_da", vertical = TRUE)
+```
+
+
+### Tertile design
+
+#### DESeq2
+
+```{r}
+#| label: fda-kegg-tertile-deseq2
+#| results: asis
+cat(da_deseq2_md("kegg", "tertile", prefix = "functional_da", what = "pathways"))
+```
+
+#### MaAsLin2
+
+```{r}
+#| label: fda-kegg-tertile-maaslin2
+#| results: asis
+da_maaslin2_tables("kegg", "tertile")
+```
+
+### Binary design
+
+#### DESeq2
+
+```{r}
+#| label: fda-kegg-binary-deseq2
+#| results: asis
+cat(da_deseq2_md("kegg", "binary", prefix = "functional_da", what = "pathways"))
+```
+
+#### MaAsLin2
+
+```{r}
+#| label: fda-kegg-binary-maaslin2
+#| results: asis
+da_maaslin2_tables("kegg", "binary")
+```

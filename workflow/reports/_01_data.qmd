@@ -1,0 +1,121 @@
+# Data and processing
+
+```{r}
+#| label: data-setup
+#| include: false
+source("workflow/scripts/plots/reads_loss.R")
+cfg <- sm$params
+cov_used <- suppressMessages(model_covariates(meta, covariates))
+n_batches <- nlevels(droplevels(meta$batch))
+```
+
+## Cohort and sample sheet
+
+The analysis uses paired-end 16S rRNA gene amplicon sequencing data (V3–V4 region) deposited in the NCBI Sequence Read
+Archive under BioProject PRJNA1225157. The SRA run table was joined to the clinical metadata of the cohort through a
+table that maps the sequencing sample names to the clinical participant identifiers; only participants present in all
+three sources were kept. The resulting sample sheet has one row per sequencing run (SRR accession) and is the single
+source of sample metadata for the workflow. The final dataset contains `r nrow(meta)` samples.
+
+### LBP groups
+
+The grouping variable is the tertile of serum lipopolysaccharide-binding protein (LBP) concentration, as given in the
+clinical metadata. The tertiles are labelled `r paste(levels(meta$lbp_tertile), collapse = ", ")` (lowest, middle and
+highest tertile). The middle tertile (`r reference`) is the reference level in every model. Two designs are analysed
+throughout the report:
+
+- **tertile**: three groups (`lbp_tertile`); contrasts are each of the Low and High groups against `r reference`.
+- **binary**: two groups (`lbp_normal`), `r reference` (middle tertile) against Abnormal LBP (low or high tertile
+  combined).
+
+### Covariates
+
+Models and permutation tests are adjusted for sex (`d_sex`) and, when it has more than one level, `batch`. Batch is
+not a laboratory batch: it is the random batch used for ASV calling, assigned by the workflow rule `AssignBatches`
+by shuffling the samples into batches of about `r cfg$batch_size` samples (the batch size is enlarged so that the last
+batch holds at least 70% of the nominal size). Covariates with a single level are dropped from every model
+(`model_covariates()`). Here the number of batches is `r n_batches`, so the covariates used are
+`r paste(cov_used, collapse = ", ")`.
+
+```{r}
+#| label: tbl-data-samples
+#| tbl-cap: "Number of samples per LBP tertile and sex."
+tab <- as.data.frame.matrix(addmargins(table(meta$lbp_tertile, meta$d_sex)))
+kable(cbind(`LBP tertile` = rownames(tab), tab), row.names = FALSE)
+```
+
+## Amplicon processing
+
+All steps are implemented as Snakemake rules (conda environments exported from pixi) and are run on every sample.
+
+1. **Download.** Reads are fetched by run accession with `fasterq-dump` (SRA Toolkit) and compressed with `gzip`.
+2. **Primer removal.** `cutadapt` removes the forward primer `CCTACGGGNGGCWGCAG` (341F) from read 1 and the reverse
+   primer `GACTACHVGGGTATCTAATCC` (785R) from read 2. Reads without the primers are discarded
+   (`--discard-untrimmed`), as are reads shorter than 215 or longer than 285 nt after trimming.
+3. **Quality filtering.** DADA2 `filterAndTrim` truncates forward and reverse reads to
+   `r cfg$trimming$trunc_len_f` and `r cfg$trimming$trunc_len_r` nt and discards reads with more than
+   `r cfg$trimming$max_ee_f` (forward) or `r cfg$trimming$max_ee_r` (reverse) expected errors, PhiX reads, reads
+   shorter than 100 nt, and reads with ambiguous bases (default `maxN = 0`).
+4. **Error models.** The DADA2 error model is learned separately for forward and reverse reads (`learnErrors`) from
+   the filtered reads of all samples.
+5. **ASV inference.** Samples are split into the random batches described above. Within each batch, reads are
+   dereplicated and denoised with `dada` using the shared error models, with the
+   sample-pooling option set to `r cfg$dada2$pooling` (all samples of a batch are inferred together). Read pairs are merged with
+   `mergePairs` (minimum overlap 12 nt, overhangs trimmed). The per-batch sequence tables are combined with
+   `mergeSequenceTables`.
+6. **Chimera removal.** `removeBimeraDenovo` (default `consensus` method) is applied to the combined table. ASVs with
+   zero counts after chimera removal are dropped.
+7. **Taxonomy.** ASVs are classified with the DECIPHER `IdTaxa` classifier (`strand = "top"`, confidence threshold 60)
+   against the SILVA r138.2 training set. Ranks reported as `unclassified_*` are set to missing.
+8. **Functional prediction.** PICRUSt2 (`picrust2_pipeline.py`) predicts KEGG Orthology (KO) and MetaCyc pathway
+   abundances from ASV sequences and counts. ASVs with a nearest-sequenced-taxon index (NSTI) above
+   `r cfg$picrust2_nsti` (`--max_nsti`) are excluded from the prediction.
+
+```{r}
+#| label: fig-data-reads-loss
+#| fig-cap: "Read counts of each sample at the processing stages (input, filtered, merged, non-chimeric, non-chimeric with non-zero ASVs); samples are coloured by LBP tertile."
+#| fig-width: 12
+#| fig-height: 7
+reads_loss_plot <- function() {
+  invisible(capture.output(plot_reads_loss(meta, lbp_tertile, reads_loss_file = sm$input$reads_loss)))
+}
+reads_loss_plot()
+save_figure(reads_loss_plot, "data_reads_loss", fig_dir, width = 12, height = 7)
+```
+
+## Analysis datasets
+
+The phyloseq object produced by the pipeline (`ps_raw`) holds the ASV count table, taxonomy and sample metadata.
+Five datasets are derived from it and used in the following chapters.
+
+- **ASV (core).** `microbiome::core()` keeps ASVs with at least `r sm$params$core$detection` read(s) in at least
+  `r 100 * sm$params$core$prevalence`% of samples (detection = `r sm$params$core$detection`,
+  prevalence = `r sm$params$core$prevalence`). All samples are retained.
+- **Genus.** The core ASVs are agglomerated to genus level with `tax_glom(NArm = FALSE)`, so ASVs without a genus
+  assignment are not removed. Each such group is renamed "Unclassified" followed by the name of its lowest known higher rank (for example
+  "Unclassified Lachnospiraceae"). These are synthetic groups of unrelated taxa and have no biological meaning.
+- **KO.** The unstratified PICRUSt2 KO table (all predicted ASVs), annotated with gene symbols and KO names.
+- **MetaCyc.** The unstratified PICRUSt2 MetaCyc pathway abundance table.
+- **KEGG pathways.** KO abundances aggregated to KEGG pathways with the upper-half mean (ranking the KOs of a pathway in
+  each sample and averaging the top half); pathways of the categories
+  `r paste(cfg$kegg_exclude_categories, collapse = ", ")` are excluded.
+  Chapter 4 describes the functional datasets in detail.
+
+```{r}
+#| label: tbl-data-datasets
+#| tbl-cap: "Analysis datasets."
+descr <- c(
+  asv = "Core ASVs (counts)",
+  genus = "Core ASVs agglomerated to genus (counts)",
+  ko = "PICRUSt2 KEGG Orthologs",
+  metacyc = "PICRUSt2 MetaCyc pathways",
+  kegg = "KEGG pathways, upper-half mean of KOs"
+)
+kable(data.frame(
+  Dataset = names(ps),
+  Description = descr[names(ps)],
+  Features = vapply(ps, ntaxa, integer(1)),
+  Samples = vapply(ps, nsamples, integer(1)),
+  row.names = NULL
+))
+```

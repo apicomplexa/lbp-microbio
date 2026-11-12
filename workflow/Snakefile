@@ -13,6 +13,8 @@ include: "rules/resources.smk"
 include: "rules/load_and_filter.smk"
 include: "rules/dada2.smk"
 include: "rules/fa.smk"
+include: "rules/analysis.smk"
+include: "rules/report.smk"
 
 
 if config["notify"]["telegram"]:
@@ -22,8 +24,8 @@ if config["notify"]["telegram"]:
 
 rule all:
     input:
-        ko="<results>/picrust2/KO_metagenome_out/pred_metagenome_unstrat.tsv.gz",
-        ps_raw="<temp>/ps_raw.rds",
+        html="<reports>/report.html",
+        pdf="<reports>/report.pdf",
 
 
 rule AssignBatches:

@@ -26,6 +26,9 @@ resources:
   # (Google Drive file 1w3wdSCpSihntWkbP_zvXz7r3s-tNB8DV; confirm=t skips the virus-scan page)
   silva_db_url: https://drive.usercontent.google.com/download?id=1w3wdSCpSihntWkbP_zvXz7r3s-tNB8DV&export=download&confirm=t
   silva_db_sha256: 61b0ba4b2db6e2c1318e7781d3e76f60a0673729fbb85754430660940f16b027
+  # KEGG Orthology (BRITE ko00001) hierarchy: KO -> pathway map for the KEGG pathway abundances
+  kegg_ko: resources/ko00001.keg
+  kegg_ko_url: https://www.kegg.jp/kegg-bin/download_htext?htext=ko00001&format=htext&filedir=
 
 notify:
   telegram: true # see workflow/rules/notify.smk
@@ -38,3 +41,30 @@ trimming:
 
 dada2:
   pooling: true
+
+# Downstream statistics (rules in analysis.smk) and the final Quarto report (report.smk).
+analysis:
+  core:
+    detection: 1
+    prevalence: 0.05
+  # Sample-sheet LBP tertile levels -> labels used in models, tables and figures
+  lbp_labels:
+    "Низкий ЛПБ": Low LBP
+    "Средний ЛПБ": Normal LBP
+    "Высокий ЛПБ": High LBP
+  lbp_reference: Normal LBP
+  covariates: [d_sex, batch] # single-level covariates are dropped at fit time
+  kegg_exclude_categories: [Human Diseases]
+  alpha: 0.05 # one significance threshold for every test in the report
+  lfc_threshold: 1 # volcano plot effect-size guides
+  permutations: 9999
+  top_n: 20 # rows of significant-feature tables shown in the report; full tables are in results/da/
+  da_datasets: [asv, genus, ko, kegg]
+  # MaAsLin2 runs: every model x normalization x transform combination of each entry
+  maaslin2_grid:
+    - model: LM
+      normalization: [TSS, CLR]
+      transform: [LOG, NONE]
+    - model: CPLM
+      normalization: [TSS, CSS, TMM]
+      transform: [NONE]

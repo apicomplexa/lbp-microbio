@@ -1,0 +1,478 @@
+# Taxonomic composition and diversity
+
+```{r}
+#| label: tax-setup
+#| include: false
+legend_titles <- c(tertile = "LBP tertile", binary = "LBP group")
+cov_used <- suppressMessages(model_covariates(meta, covariates))
+
+# Metadata of a phyloseq object as data.frame
+meta_of <- function(p) data.frame(sample_data(p))
+
+# Summary row of a phyloseq object: features, samples and read depth
+ps_summary <- function(p) {
+  m <- as(otu_table(p), "matrix")
+  if (!taxa_are_rows(p)) m <- t(m)
+  depth <- colSums(m)
+  data.frame(
+    Features = nrow(m), Samples = ncol(m), `Total reads` = sum(depth), Min = min(depth),
+    Median = median(depth), Max = max(depth), Sparsity = mean(m == 0), check.names = FALSE
+  )
+}
+
+# Row-bind the result of f(group_column) over both designs; keeps row names as a `Term` column
+by_design <- function(f) {
+  do.call(rbind, lapply(names(designs), function(d) {
+    x <- f(designs[[d]])
+    if (.row_names_info(x) > 0) x <- cbind(Term = rownames(x), x)
+    cbind(Design = legend_titles[[d]], x)
+  })) |> `rownames<-`(NULL)
+}
+
+# Test tables for a distance object and the phyloseq object it was computed from
+betadisper_tables <- function(dist, p) {
+  m <- meta_of(p)
+  res <- lapply(designs, \(g) betadisper_test(dist, m[labels(dist), g]))
+  list(
+    distances = by_design(\(g) res[[match(g, designs)]]$group_distances) |>
+      setNames(c("Design", "Group", "Mean distance")),
+    anova = by_design(\(g) res[[match(g, designs)]]$anova)
+  )
+}
+permanova_table <- function(dist, p) {
+  m <- meta_of(p)
+  by_design(\(g) permanova(dist, m, g, covariates = covariates, permutations = permutations, seed = seed))
+}
+
+# Mahalanobis outliers of a PCoA, printed as text
+report_outliers <- function(pcoa) {
+  out <- pcoa_outliers(pcoa)
+  cat("Mahalanobis outliers:", if (length(out) > 0) paste(out, collapse = ", ") else "none", "\n")
+}
+
+alpha_measures <- c("Shannon", "Simpson", "Chao1")
+alpha_df <- function(p) cbind(meta_of(p), estimate_richness(p, measures = alpha_measures))
+```
+
+## Overview
+
+The tables compare the unfiltered ASV table (`ps_raw`) with the core ASV dataset (`ps$asv`) used in all analyses
+below (core definition: detection `r sm$params$core$detection`, prevalence `r sm$params$core$prevalence`). Sparsity is
+the fraction of zero entries in the count table.
+
+```{r}
+#| label: tbl-tax-overview
+#| tbl-cap: "Feature counts, sample counts, read depth and sparsity of the unfiltered and the core ASV tables."
+kable(rbind(`All ASVs` = ps_summary(ps_raw), `Core ASVs` = ps_summary(ps$asv)), digits = 3)
+```
+
+```{r}
+#| label: tbl-tax-batch
+#| tbl-cap: "Number of samples per ASV-calling batch and LBP tertile."
+tab <- as.data.frame.matrix(table(Batch = meta$batch, meta$lbp_tertile))
+kable(cbind(Batch = rownames(tab), tab), row.names = FALSE)
+```
+
+## Community structure
+
+Samples of the core ASV dataset were clustered hierarchically (Ward.D2 linkage, `stats::hclust`) on Euclidean
+distances between variance-stabilised ASV abundances (see below). Colour strips under the tree show LBP tertile, LBP
+group, sex and ASV-calling batch; the stacked bars show relative genus abundances computed from the raw counts, with
+the 30 most abundant genera named and all other taxa, including ASVs unassigned at genus level, in "Other".
+
+```{r}
+#| label: fig-tax-dendrogram
+#| fig-cap: "Ward.D2 dendrogram of samples (VST Euclidean distance, core ASVs) with LBP tertile, LBP group, sex and batch strips and genus composition (top 30 genera)."
+#| fig-width: 11
+#| fig-height: 8
+dendrogram_plot <- function() {
+  plot_dendrogram(
+    vst$asv$euclidean_dist, ps$asv,
+    "LBP tertile" = lbp_tertile, "LBP group" = lbp_normal, Sex = d_sex, Batch = batch,
+    taxa_rank = "genus", n_taxa = 30
+  )
+}
+dendrogram_plot()
+save_figure(dendrogram_plot, "taxonomy_dendrogram", fig_dir, width = 11, height = 8)
+```
+
+## Beta diversity
+
+**Normalisation and distance.** Counts were transformed with the DESeq2 variance-stabilising transformation (VST;
+`phyloseq_to_deseq2` with design `~ 1`, size factors estimated with `type = "poscounts"`), and the Euclidean distance
+between samples was computed on the transformed values (rule `VstDistance`).
+
+**Ordination.** Principal coordinates analysis (PCoA) of the distance matrix with `vegan::wcmdscale`. Ellipses
+are 1-SD (bivariate normal) regions of each group, thin lines connect samples to the group centroid, and marginal
+boxplots show the distribution of each group along each axis. Samples are flagged as outliers when the squared
+Mahalanobis distance of their scores on the first two axes exceeds the 0.975 quantile of the chi-square distribution
+with 2 degrees of freedom. The outlier list depends only on the distance matrix, not on the grouping.
+
+**Dispersion.** Homogeneity of group dispersions was tested with `vegan::betadisper` (distances of samples to
+their group centroid), followed by the F-test of `anova()` on these distances (no permutations).
+
+**PERMANOVA.** `vegan::adonis2` with marginal terms (`by = "margin"`), where the group variable is tested after
+adjusting for sex (and for batch when it has more than one level; here the covariates used are
+`r paste(cov_used, collapse = ", ")`). `r permutations` permutations, seed `r seed`.
+
+### ASV level
+
+::: {#fig-tax-pcoa-asv layout-ncol=2}
+
+```{r}
+#| label: fig-tax-pcoa-asv-tertile
+#| fig-cap: "LBP tertile"
+#| fig-width: 7
+#| fig-height: 7
+res_asv_tertile <- plot_pcoa(vst$asv$ps_vst, vst$asv$euclidean_dist, lbp_tertile, legend_title = "LBP tertile")
+save_figure(res_asv_tertile$plot, "taxonomy_pcoa_asv_tertile", fig_dir, width = 7, height = 7)
+```
+
+```{r}
+#| label: fig-tax-pcoa-asv-binary
+#| fig-cap: "LBP group"
+#| fig-width: 7
+#| fig-height: 7
+res_asv_binary <- plot_pcoa(vst$asv$ps_vst, vst$asv$euclidean_dist, lbp_normal, legend_title = "LBP group")
+save_figure(res_asv_binary$plot, "taxonomy_pcoa_asv_binary", fig_dir, width = 7, height = 7)
+```
+
+PCoA of VST Euclidean distances, core ASVs.
+
+:::
+
+```{r}
+#| label: tax-outliers-asv
+report_outliers(res_asv_tertile$pcoa)
+```
+
+```{r}
+#| label: tax-betadisper-asv
+bd_asv <- betadisper_tables(vst$asv$euclidean_dist, vst$asv$ps_vst)
+```
+
+```{r}
+#| label: tbl-tax-bd-dist-asv
+#| tbl-cap: "Mean distance to group centroid (VST Euclidean distances, core ASVs)."
+kable(bd_asv$distances, digits = 3)
+```
+
+```{r}
+#| label: tbl-tax-bd-anova-asv
+#| tbl-cap: "ANOVA of distances to group centroids (VST Euclidean distances, core ASVs)."
+kable_p(bd_asv$anova, digits = 3)
+```
+
+```{r}
+#| label: tbl-tax-permanova-asv
+#| tbl-cap: "PERMANOVA, marginal terms (VST Euclidean distances, core ASVs); the group variable is adjusted for the covariates."
+kable_p(permanova_table(vst$asv$euclidean_dist, vst$asv$ps_vst), digits = 3)
+```
+
+### Genus level
+
+::: {#fig-tax-pcoa-genus layout-ncol=2}
+
+```{r}
+#| label: fig-tax-pcoa-genus-tertile
+#| fig-cap: "LBP tertile"
+#| fig-width: 7
+#| fig-height: 7
+res_genus_tertile <- plot_pcoa(vst$genus$ps_vst, vst$genus$euclidean_dist, lbp_tertile, legend_title = "LBP tertile")
+save_figure(res_genus_tertile$plot, "taxonomy_pcoa_genus_tertile", fig_dir, width = 7, height = 7)
+```
+
+```{r}
+#| label: fig-tax-pcoa-genus-binary
+#| fig-cap: "LBP group"
+#| fig-width: 7
+#| fig-height: 7
+res_genus_binary <- plot_pcoa(vst$genus$ps_vst, vst$genus$euclidean_dist, lbp_normal, legend_title = "LBP group")
+save_figure(res_genus_binary$plot, "taxonomy_pcoa_genus_binary", fig_dir, width = 7, height = 7)
+```
+
+PCoA of VST Euclidean distances, genus-level dataset.
+
+:::
+
+```{r}
+#| label: tax-outliers-genus
+report_outliers(res_genus_tertile$pcoa)
+```
+
+```{r}
+#| label: tax-betadisper-genus
+bd_genus <- betadisper_tables(vst$genus$euclidean_dist, vst$genus$ps_vst)
+```
+
+```{r}
+#| label: tbl-tax-bd-dist-genus
+#| tbl-cap: "Mean distance to group centroid (VST Euclidean distances, genus-level dataset)."
+kable(bd_genus$distances, digits = 3)
+```
+
+```{r}
+#| label: tbl-tax-bd-anova-genus
+#| tbl-cap: "ANOVA of distances to group centroids (VST Euclidean distances, genus-level dataset)."
+kable_p(bd_genus$anova, digits = 3)
+```
+
+```{r}
+#| label: tbl-tax-permanova-genus
+#| tbl-cap: "PERMANOVA, marginal terms (VST Euclidean distances, genus-level dataset); the group variable is adjusted for the covariates."
+kable_p(permanova_table(vst$genus$euclidean_dist, vst$genus$ps_vst), digits = 3)
+```
+
+## Alpha diversity
+
+Shannon and Simpson indices and the Chao1 richness estimator were computed on the count tables with
+`phyloseq::estimate_richness`. For ASVs, taxa with zero total counts were pruned first. Groups were compared
+pairwise with the two-sided Wilcoxon rank-sum test (`ggpubr::stat_compare_means`); each pair of groups is tested
+separately and the p-values shown are not adjusted for multiple comparisons. Violins show the distribution, with
+an inner boxplot.
+
+```{r}
+#| label: tax-alpha-asv
+ps_alpha_asv <- prune_taxa(taxa_sums(ps$asv) > 0, ps$asv)
+alpha_asv <- alpha_df(ps_alpha_asv)
+```
+
+```{r}
+#| label: tax-alpha-genus
+ps_alpha_genus <- ps$genus
+alpha_genus <- alpha_df(ps_alpha_genus)
+```
+
+::: {#fig-tax-alpha-tertile layout-ncol=1}
+
+```{r}
+#| label: fig-tax-alpha-asv-tertile
+#| fig-cap: "Core ASVs"
+#| fig-width: 15
+#| fig-height: 5
+res <- plot_alpha_violins(alpha_asv, "lbp_tertile", alpha_measures, legend_title = "LBP tertile")
+save_figure(res$plot, "taxonomy_alpha_asv_tertile", fig_dir, width = 15, height = 5)
+```
+
+```{r}
+#| label: fig-tax-alpha-genus-tertile
+#| fig-cap: "Genus-level dataset"
+#| fig-width: 15
+#| fig-height: 5
+res <- plot_alpha_violins(alpha_genus, "lbp_tertile", alpha_measures, legend_title = "LBP tertile")
+save_figure(res$plot, "taxonomy_alpha_genus_tertile", fig_dir, width = 15, height = 5)
+```
+
+Alpha diversity indices by LBP tertile; pairwise Wilcoxon rank-sum tests.
+
+:::
+
+::: {#fig-tax-alpha-binary layout-ncol=1}
+
+```{r}
+#| label: fig-tax-alpha-asv-binary
+#| fig-cap: "Core ASVs"
+#| fig-width: 15
+#| fig-height: 5
+res <- plot_alpha_violins(alpha_asv, "lbp_normal", alpha_measures, legend_title = "LBP group")
+save_figure(res$plot, "taxonomy_alpha_asv_binary", fig_dir, width = 15, height = 5)
+```
+
+```{r}
+#| label: fig-tax-alpha-genus-binary
+#| fig-cap: "Genus-level dataset"
+#| fig-width: 15
+#| fig-height: 5
+res <- plot_alpha_violins(alpha_genus, "lbp_normal", alpha_measures, legend_title = "LBP group")
+save_figure(res$plot, "taxonomy_alpha_genus_binary", fig_dir, width = 15, height = 5)
+```
+
+Alpha diversity indices by LBP group; pairwise Wilcoxon rank-sum tests.
+
+:::
+
+## Hill numbers
+
+Hill numbers (effective number of taxa) of order q were computed for each sample on core ASV counts with
+`vegan::renyi(hill = TRUE)` for q = 0 to 5 in steps of 0.25 (q = 0 is richness, q = 1 the exponential of Shannon
+entropy, q = 2 the inverse Simpson index). Thin lines are individual samples, thick lines are group medians; the
+y-axis is log-scaled.
+
+::: {#fig-tax-hill layout-ncol=2}
+
+```{r}
+#| label: fig-tax-hill-tertile
+#| fig-cap: "LBP tertile"
+#| fig-width: 7
+#| fig-height: 5
+res <- plot_hill_curves(ps$asv, lbp_tertile, legend_title = "LBP tertile", q = seq(0, 5, by = 0.25), summary = TRUE, log_y = TRUE)
+save_figure(res$plot, "taxonomy_hill_tertile", fig_dir, width = 7, height = 5)
+```
+
+```{r}
+#| label: fig-tax-hill-binary
+#| fig-cap: "LBP group"
+#| fig-width: 7
+#| fig-height: 5
+res <- plot_hill_curves(ps$asv, lbp_normal, legend_title = "LBP group", q = seq(0, 5, by = 0.25), summary = TRUE, log_y = TRUE)
+save_figure(res$plot, "taxonomy_hill_binary", fig_dir, width = 7, height = 5)
+```
+
+Hill number profiles of core ASVs (thin lines: samples, thick lines: group medians).
+
+:::
+
+## Sensitivity analysis: rarefaction and Bray–Curtis distance
+
+To check that the beta diversity results do not depend on the variance-stabilising transformation, the analyses
+were repeated with a different normalisation and distance. Each count table (core ASVs, and the genus-level dataset
+rarefied on its own genus counts) was rarefied without replacement to the smallest library size
+(`phyloseq::rarefy_even_depth`, seed `r seed`), and Bray–Curtis dissimilarities were computed on the rarefied
+counts. The dendrogram, PCoA, dispersion test and PERMANOVA were done as above (Ward.D2 linkage on Bray–Curtis
+distances; the composition bars use the rarefied counts, 15 genera named).
+
+```{r}
+#| label: tax-rarefy
+#| message: false
+rare <- list(asv = rarefied_bray(ps$asv, seed), genus = rarefied_bray(ps$genus, seed))
+```
+
+### ASV level
+
+```{r}
+#| label: fig-tax-rare-dendrogram-asv
+#| fig-cap: "Ward.D2 dendrogram of samples (Bray–Curtis dissimilarity, rarefied core ASVs) with LBP tertile, LBP group, sex and batch strips and genus composition (top 15 genera)."
+#| fig-width: 12
+#| fig-height: 9
+rare_dendrogram_asv <- function() {
+  plot_dendrogram(
+    rare$asv$dist, rare$asv$ps,
+    "LBP tertile" = lbp_tertile, "LBP group" = lbp_normal, Sex = d_sex, Batch = batch,
+    taxa_rank = "genus", n_taxa = 15, dist_label = "Bray-Curtis dist."
+  )
+}
+rare_dendrogram_asv()
+save_figure(rare_dendrogram_asv, "taxonomy_rarefied_dendrogram_asv", fig_dir, width = 12, height = 9)
+```
+
+::: {#fig-tax-rare-pcoa-asv layout-ncol=2}
+
+```{r}
+#| label: fig-tax-rare-pcoa-asv-tertile
+#| fig-cap: "LBP tertile"
+#| fig-width: 7
+#| fig-height: 7
+res_rare_asv_tertile <- plot_pcoa(rare$asv$ps, rare$asv$dist, lbp_tertile, legend_title = "LBP tertile")
+save_figure(res_rare_asv_tertile$plot, "taxonomy_rarefied_pcoa_asv_tertile", fig_dir, width = 7, height = 7)
+```
+
+```{r}
+#| label: fig-tax-rare-pcoa-asv-binary
+#| fig-cap: "LBP group"
+#| fig-width: 7
+#| fig-height: 7
+res_rare_asv_binary <- plot_pcoa(rare$asv$ps, rare$asv$dist, lbp_normal, legend_title = "LBP group")
+save_figure(res_rare_asv_binary$plot, "taxonomy_rarefied_pcoa_asv_binary", fig_dir, width = 7, height = 7)
+```
+
+PCoA of Bray–Curtis dissimilarities, rarefied core ASVs.
+
+:::
+
+```{r}
+#| label: tax-rare-outliers-asv
+report_outliers(res_rare_asv_tertile$pcoa)
+```
+
+```{r}
+#| label: tax-rare-betadisper-asv
+bd_rare_asv <- betadisper_tables(rare$asv$dist, rare$asv$ps)
+```
+
+```{r}
+#| label: tbl-tax-rare-bd-dist-asv
+#| tbl-cap: "Mean distance to group centroid (Bray–Curtis, rarefied core ASVs)."
+kable(bd_rare_asv$distances, digits = 3)
+```
+
+```{r}
+#| label: tbl-tax-rare-bd-anova-asv
+#| tbl-cap: "ANOVA of distances to group centroids (Bray–Curtis, rarefied core ASVs)."
+kable_p(bd_rare_asv$anova, digits = 3)
+```
+
+```{r}
+#| label: tbl-tax-rare-permanova-asv
+#| tbl-cap: "PERMANOVA, marginal terms (Bray–Curtis, rarefied core ASVs); the group variable is adjusted for the covariates."
+kable_p(permanova_table(rare$asv$dist, rare$asv$ps), digits = 3)
+```
+
+### Genus level
+
+```{r}
+#| label: fig-tax-rare-dendrogram-genus
+#| fig-cap: "Ward.D2 dendrogram of samples (Bray–Curtis dissimilarity, rarefied genus-level counts) with LBP tertile, LBP group, sex and batch strips and genus composition (top 15 genera)."
+#| fig-width: 12
+#| fig-height: 9
+rare_dendrogram_genus <- function() {
+  plot_dendrogram(
+    rare$genus$dist, rare$genus$ps,
+    "LBP tertile" = lbp_tertile, "LBP group" = lbp_normal, Sex = d_sex, Batch = batch,
+    taxa_rank = "genus", n_taxa = 15, dist_label = "Bray-Curtis dist."
+  )
+}
+rare_dendrogram_genus()
+save_figure(rare_dendrogram_genus, "taxonomy_rarefied_dendrogram_genus", fig_dir, width = 12, height = 9)
+```
+
+::: {#fig-tax-rare-pcoa-genus layout-ncol=2}
+
+```{r}
+#| label: fig-tax-rare-pcoa-genus-tertile
+#| fig-cap: "LBP tertile"
+#| fig-width: 7
+#| fig-height: 7
+res_rare_genus_tertile <- plot_pcoa(rare$genus$ps, rare$genus$dist, lbp_tertile, legend_title = "LBP tertile")
+save_figure(res_rare_genus_tertile$plot, "taxonomy_rarefied_pcoa_genus_tertile", fig_dir, width = 7, height = 7)
+```
+
+```{r}
+#| label: fig-tax-rare-pcoa-genus-binary
+#| fig-cap: "LBP group"
+#| fig-width: 7
+#| fig-height: 7
+res_rare_genus_binary <- plot_pcoa(rare$genus$ps, rare$genus$dist, lbp_normal, legend_title = "LBP group")
+save_figure(res_rare_genus_binary$plot, "taxonomy_rarefied_pcoa_genus_binary", fig_dir, width = 7, height = 7)
+```
+
+PCoA of Bray–Curtis dissimilarities, rarefied genus-level counts.
+
+:::
+
+```{r}
+#| label: tax-rare-outliers-genus
+report_outliers(res_rare_genus_tertile$pcoa)
+```
+
+```{r}
+#| label: tax-rare-betadisper-genus
+bd_rare_genus <- betadisper_tables(rare$genus$dist, rare$genus$ps)
+```
+
+```{r}
+#| label: tbl-tax-rare-bd-dist-genus
+#| tbl-cap: "Mean distance to group centroid (Bray–Curtis, rarefied genus-level counts)."
+kable(bd_rare_genus$distances, digits = 3)
+```
+
+```{r}
+#| label: tbl-tax-rare-bd-anova-genus
+#| tbl-cap: "ANOVA of distances to group centroids (Bray–Curtis, rarefied genus-level counts)."
+kable_p(bd_rare_genus$anova, digits = 3)
+```
+
+```{r}
+#| label: tbl-tax-rare-permanova-genus
+#| tbl-cap: "PERMANOVA, marginal terms (Bray–Curtis, rarefied genus-level counts); the group variable is adjusted for the covariates."
+kable_p(permanova_table(rare$genus$dist, rare$genus$ps), digits = 3)
+```

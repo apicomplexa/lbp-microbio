@@ -39,7 +39,13 @@ properties:
         type: string
         pattern: "^[0-9a-f]{64}$"
         description: Expected SHA-256 of the downloaded SILVA training set
-    required: [silva_db, silva_db_url, silva_db_sha256]
+      kegg_ko:
+        type: string
+        description: Local path to the KEGG Orthology hierarchy (ko00001.keg, htext)
+      kegg_ko_url:
+        type: string
+        description: URL the KEGG Orthology hierarchy is downloaded from if kegg_ko is missing
+    required: [silva_db, silva_db_url, silva_db_sha256, kegg_ko, kegg_ko_url]
   notify:
     type: object
     properties:
@@ -72,6 +78,95 @@ properties:
             enum: [pseudo]
         default: false
         description: Sample pooling for dada() - true, false or "pseudo"
+  analysis:
+    type: object
+    description: Downstream statistics and the final Quarto report
+    properties:
+      core:
+        type: object
+        properties:
+          detection:
+            type: number
+            description: microbiome::core() detection threshold (counts)
+          prevalence:
+            type: number
+            minimum: 0
+            maximum: 1
+            description: microbiome::core() prevalence threshold (share of samples)
+        required: [detection, prevalence]
+      lbp_labels:
+        type: object
+        additionalProperties:
+          type: string
+        description: Sample-sheet lpb_tertile level -> English label; must cover every level
+      lbp_reference:
+        type: string
+        description: Reference level (one of the lbp_labels values) for all contrasts
+      covariates:
+        type: array
+        items:
+          type: string
+        description: Sample-sheet columns adjusted for in every model; constant ones are dropped
+      kegg_exclude_categories:
+        type: array
+        items:
+          type: string
+        description: KEGG top-level categories removed from the pathway table
+      alpha:
+        type: number
+        exclusiveMinimum: 0
+        maximum: 1
+        description: Significance threshold for adjusted p-values / q-values
+      lfc_threshold:
+        type: number
+        minimum: 0
+        description: Absolute log2 fold change marked on volcano plots
+      permutations:
+        type: integer
+        minimum: 99
+        description: Permutations for PERMANOVA
+      top_n:
+        type: integer
+        minimum: 1
+        description: Rows of significant-feature tables shown in the report
+      da_datasets:
+        type: array
+        items:
+          type: string
+          enum: [asv, genus, ko, kegg]
+        description: Datasets tested for differential abundance
+      maaslin2_grid:
+        type: array
+        items:
+          type: object
+          properties:
+            model:
+              type: string
+              enum: [LM, CPLM, NEGBIN, ZINB]
+            normalization:
+              type: array
+              items:
+                type: string
+                enum: [TSS, CLR, CSS, TMM, NONE]
+            transform:
+              type: array
+              items:
+                type: string
+                enum: [LOG, LOGIT, AST, NONE]
+          required: [model, normalization, transform]
+        description: MaAsLin2 runs, expanded to every model x normalization x transform combination
+    required:
+      - core
+      - lbp_labels
+      - lbp_reference
+      - covariates
+      - kegg_exclude_categories
+      - alpha
+      - lfc_threshold
+      - permutations
+      - top_n
+      - da_datasets
+      - maaslin2_grid
 required:
   - samples
   - samples_index_col

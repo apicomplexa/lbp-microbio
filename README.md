@@ -43,19 +43,23 @@ workflow — rule environments are pinned in `workflow/envs/`:
 
 ## Pipeline
 
-<!-- One paragraph per module: what goes in, what tool, what comes out. -->
-
 | Step | Rules file | Main outputs |
 |---|---|---|
-| | `workflow/rules/….smk` | `results/…` |
+| SRA download, primer trimming (cutadapt), DADA2 filtering | `load_and_filter.smk` | `results/reports/qc/` |
+| DADA2 error models, per-batch ASV calling, chimera removal, IdTaxa | `dada2.smk` | `results/ASVs*`, `data/temp/ps_raw.rds` |
+| PICRUSt2 (KO, MetaCyc) | `fa.smk` | `results/picrust2/` |
+| Analysis datasets (core ASVs, genus, KO, MetaCyc, KEGG pathways), VST distances | `analysis.smk` | `data/temp/ps/`, `data/temp/beta/` |
+| Differential abundance: DESeq2 + MaAsLin2 grid, concordance | `analysis.smk` | `results/da/<dataset>/<design>/` |
+| Final report (HTML + Typst PDF) | `report.smk` | `results/reports/report.{html,pdf}`, `results/figures/report/` |
 
 ## Outputs
 
 | Path | Content |
 |---|---|
-| `results/` | tables |
-| `results/figures/` | figures |
-| `results/reports/` | rendered Quarto reports |
+| `results/` | ASV tables, reads-loss summary |
+| `results/da/` | full differential-abundance tables (DESeq2, MaAsLin2 runs, counts, overlaps) |
+| `results/figures/report/` | every report figure as PNG (300 dpi) and PDF |
+| `results/reports/` | QC reports and the rendered report (`report.html`, `report.pdf`) |
 
 ## Layout
 
@@ -69,7 +73,7 @@ workflow/
   rules/           rule modules (*.smk)
   scripts/         R / Python scripts run by rules; common/ = shared helpers
   envs/            rule conda envs — GENERATED from pixi.toml, do not edit
-  report/          Quarto reports rendered by rules
+  reports/         Quarto report: report.qmd + chapter partials _NN_*.qmd
   notebooks/       exploratory notebooks (not part of the DAG)
   schemas/         JSON schemas validating config and sample sheet
   profiles/        execution profiles
@@ -114,14 +118,15 @@ git add pixi.toml pixi.lock workflow/envs
 - [ ] Harden alpha/beta report to publish-ready
 
 ### Differential abundance — ASVs
-- [-] DESeq2 + MaAsLin2 on raw counts for core members on ASVs level and Genera level, covariate-adjusted (case/control)
+- [x] DESeq2 + MaAsLin2 on raw counts for core members on ASVs level and Genera level, covariate-adjusted
 - [ ] Report, publish-ready
-
 ### Functional prediction
-- [ ] PICRUSt2 pipeline → KO + pathway unstrat tables (max_nsti 2)
+- [x] PICRUSt2 pipeline → KO + pathway unstrat tables (max_nsti 2)
+  - [x] KO + Metacyc (default PICRUSt2 pipeline)
+  - [x] KEGG Pathways
 - [ ] NSTI QC: report weighted / per-sample NSTI
-- [ ] Map KO to modules (GMM, KEGG) and pathways (especially KEGG)
-- [ ] Differential abundance for KO, pathways activity
+- [x] Map KO to pathways (especially KEGG)
+- [x] Differential abundance for KO, pathways activity
 - [ ] Maybe use some signal molecules (such as SCFA) to predict impact of microbiome to host immune system
 - [ ] Functional report, publish-ready
 
