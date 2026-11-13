@@ -79,6 +79,12 @@ bioconductor-deseq2 = { version = ">=1.50.2,<2", channel = "bioconda" }
 [feature.maaslin.dependencies]
 bioconductor-maaslin2 = { version = "==1.22.0", channel = "bioconda" }
 
+# Isolated from the existing analysis solve-group to preserve its package versions.
+[feature.halla.dependencies]
+python = ">=3.11,<3.12"
+halla = { version = "==0.8.40", channel = "bioconda" }
+setuptools = "<81" # HAllA imports pkg_resources
+
 [feature.fa.dependencies]
 picrust2 = { version = "==2.6.4", channel = "bioconda" }
 
@@ -125,6 +131,7 @@ prep-ps = { features = [ "r", "ps", "eco" ], no-default-feature = true, solve-gr
 dmm = { features = [ "r", "ps", "eco", "dmm" ], no-default-feature = true, solve-group = "main" }
 da-deseq2 = { features = [ "r", "ps", "deseq2" ], no-default-feature = true, solve-group = "main" }
 da-maaslin2 = { features = [ "r", "ps", "maaslin" ], no-default-feature = true, solve-group = "main" }
+halla = { features = ["halla"], no-default-feature = true }
 report = { features = [ "r", "plots", "ps", "eco", "report" ], no-default-feature = true, solve-group = "main" }
 
 # ---------------------------------------------------------------------------
