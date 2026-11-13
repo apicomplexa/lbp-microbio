@@ -68,3 +68,30 @@ analysis:
     - model: CPLM
       normalization: [TSS, CSS, TMM]
       transform: [NONE]
+  associations:
+    covariates: [d_sex, Host_age, hcd_bmi, batch]
+    categorical_covariates: [d_sex, batch]
+    exclude_maaslin2_runs: [LM_CLR_LOG] # LOG is undefined for negative CLR values
+    # Continuous predictors are scaled to one SD; no automatic log transformation.
+    markers:
+      lpb: {label: LBP, transform: NONE}
+      lab_ms_chol: {label: Total cholesterol, transform: NONE}
+      lab_ms_crphs: {label: hsCRP, transform: NONE}
+      lab_ms_cyc: {label: Cystatin C, transform: NONE}
+      lab_ms_hdl: {label: HDL cholesterol, transform: NONE}
+      lab_ms_ldl: {label: LDL cholesterol, transform: NONE}
+      lab_ms_trig: {label: Triglycerides, transform: NONE}
+      labd_ms_hba1c_ngsp: {label: HbA1c, transform: NONE}
+      GFR: {label: GFR, transform: NONE}
+      hcd_bmi: {label: BMI, transform: NONE}
+      hcd_weight_kg: {label: Weight, transform: NONE}
+      hcd_mean_waist_circ: {label: Waist circumference, transform: NONE}
+      hcd_mean_hip_circ: {label: Hip circumference, transform: NONE}
+      hcd_waist_hip_ratio: {label: Waist-to-hip ratio, transform: NONE}
+      hc_tan_fatm: {label: Fat mass, transform: NONE}
+      hc_tan_fatp: {label: Fat percentage, transform: NONE}
+      hc_tan_ffm: {label: Fat-free mass, transform: NONE}
+      hc_tan_pmm: {label: Predicted muscle mass, transform: NONE}
+    halla:
+      metric: spearman
+      fnr_threshold: 0.2

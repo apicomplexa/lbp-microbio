@@ -155,6 +155,42 @@ properties:
                 enum: [LOG, LOGIT, AST, NONE]
           required: [model, normalization, transform]
         description: MaAsLin2 runs, expanded to every model x normalization x transform combination
+      associations:
+        type: object
+        additionalProperties: false
+        properties:
+          covariates:
+            type: array
+            uniqueItems: true
+            items: {type: string}
+          categorical_covariates:
+            type: array
+            uniqueItems: true
+            items: {type: string}
+          exclude_maaslin2_runs:
+            type: array
+            uniqueItems: true
+            items: {type: string}
+          markers:
+            type: object
+            minProperties: 1
+            propertyNames:
+              pattern: "^[A-Za-z][A-Za-z0-9_]*$"
+            additionalProperties:
+              type: object
+              additionalProperties: false
+              properties:
+                label: {type: string}
+                transform: {type: string, enum: [NONE, LOG]}
+              required: [label, transform]
+          halla:
+            type: object
+            additionalProperties: false
+            properties:
+              metric: {type: string, enum: [spearman]}
+              fnr_threshold: {type: number, minimum: 0, exclusiveMaximum: 1}
+            required: [metric, fnr_threshold]
+        required: [covariates, categorical_covariates, exclude_maaslin2_runs, markers, halla]
     required:
       - core
       - lbp_labels
