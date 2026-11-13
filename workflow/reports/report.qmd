@@ -81,3 +81,5 @@ da_table <- function(dataset, design, table) {
 {{< include _04_functional_diversity.qmd >}}
 
 {{< include _05_functional_da.qmd >}}
+
+{{< include _06_continuous_associations.qmd >}}

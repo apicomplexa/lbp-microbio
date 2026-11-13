@@ -1,0 +1,81 @@
+# Continuous laboratory and anthropometric associations
+
+```{r}
+#| label: association-setup
+#| include: false
+association_models <- read.delim(sm$input$association_models, check.names = FALSE)
+association_counts <- read.delim(sm$input$association_counts, check.names = FALSE)
+association_edges <- read.delim(sm$input$association_edges, check.names = FALSE)
+```
+
+## Models and preprocessing
+
+Genus-level counts from the existing core-ASV aggregation are tested against
+`r length(sm$params$association_markers)` continuous laboratory and anthropometric predictors.
+The configured covariates are `r paste(sm$params$association_covariates, collapse = ", ")`.
+`Host_age` is the age in years at sampling; `personage2357` is its integer part in the current metadata
+and is not included as a second age term. BMI is omitted from the covariates when BMI is the predictor.
+Thus, associations of other anthropometric predictors are conditional on BMI.
+
+For each predictor, samples with a missing or nonfinite predictor or required covariate are excluded.
+DESeq2 and all MaAsLin2 methods receive the same samples and genera; genera with zero counts in all retained
+samples are removed. Constant covariates are omitted after sample selection. Remaining continuous covariates
+and the predictor are centered and scaled to unit sample standard deviation. No predictor is log-transformed
+in the current configuration. Sample exclusions, model formulas, omitted covariates and scaling parameters
+are exported with the results. Rank-deficient designs are rejected rather than resolved by dropping covariates.
+
+DESeq2 fits negative binomial models to the integer counts using `poscounts` size factors,
+parametric dispersion fitting and a Wald test of the standardized predictor coefficient.
+Cook's-distance filtering is disabled, consistent with the existing differential-abundance analysis.
+The coefficient is the log2 fold change in normalized expected counts per one-SD increase in the predictor.
+
+MaAsLin2 fits each predictor with the same covariates using
+`r paste(sm$params$association_runs, collapse = ", ")`.
+The `LM_CLR_LOG` combination is excluded because logarithms are undefined for negative CLR values.
+Automatic metadata standardization and additional abundance/prevalence filtering are disabled;
+the shared preparation determines the samples and feature family. Each method retains its own effect scale.
+
+## Multiple testing and consensus graph
+
+Benjamini–Hochberg correction is applied across all tested genus–predictor pairs, separately for DESeq2
+and for each MaAsLin2 method. Failed or unavailable tests remain unconfirmed and count in the family size.
+The packages' native adjusted p-values are retained separately from these global adjusted values.
+A pair is included in the graph when its global DESeq2 adjusted p-value is below `r alpha`
+and at least one MaAsLin2 method has a global adjusted p-value below `r alpha` with a matching, nonzero effect sign.
+Significant MaAsLin2 results with the opposite sign are recorded even if another method agrees.
+Agreement between methods is a sensitivity criterion using the same observations, not independent replication;
+the consensus selection rule does not itself establish a `r 100 * alpha`% FDR bound for the final graph.
+All associations refer to the sequencing composition and do not establish absolute microbial abundance or causality.
+
+```{r}
+#| label: tbl-association-models
+#| tbl-cap: "Continuous predictors, sample counts and effective covariates."
+kable(association_models[, c("label", "n_samples", "n_features", "covariates", "dropped_covariates")])
+```
+
+```{r}
+#| label: tbl-association-tests
+#| tbl-cap: "Global multiple-testing families and finite tests by method."
+kable(association_counts)
+```
+
+```{r}
+#| label: fig-association-network
+#| fig-cap: "Consensus genus–marker graph. Edge colour indicates the DESeq2 effect sign; width represents its absolute coefficient per one-SD increase in the predictor."
+knitr::include_graphics(sm$input$association_network)
+```
+
+```{r}
+#| label: fig-association-heatmap
+#| fig-cap: "DESeq2 coefficients for genera with at least one consensus edge across all configured predictors. Dots identify pairs passing the consensus criterion."
+knitr::include_graphics(sm$input$association_heatmap)
+```
+
+## Exploratory block associations
+
+HAllA is available as a separate workflow target. It tests paired genus relative-abundance and standardized
+predictor matrices on their joint complete-case sample set, using Spearman association and BH correction.
+It does not adjust for covariates. The configured false-negative tolerance is
+`r sm$params$association_halla$fnr_threshold`; consequently, accepted blocks can contain individually
+nonsignificant pairs. Block membership is not used to add edges to the consensus graph.
+The separate output contains all pairwise statistics, associated blocks and a hallagram.

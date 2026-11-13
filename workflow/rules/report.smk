@@ -10,6 +10,12 @@ def report_inputs(wildcards):
         "dmm": "<temp>/dmm/analysis.rds",
         "dmm_vst": "<temp>/dmm/vst_genus.rds",
         "kegg_ko": config["resources"]["kegg_ko"],
+        "association_pairs": "<results>/associations/genus/all_pairs.tsv",
+        "association_edges": "<results>/associations/genus/edges.tsv",
+        "association_models": "<results>/associations/genus/models.tsv",
+        "association_counts": "<results>/associations/genus/test_counts.tsv",
+        "association_network": "<results>/associations/genus/network.png",
+        "association_heatmap": "<results>/associations/genus/heatmap.png",
     }
     files |= {f"ps_{dataset}": f"<temp>/ps/ps_{dataset}.rds" for dataset in DATASETS}
     files |= {f"vst_{dataset}": f"<temp>/beta/vst_{dataset}.rds" for dataset in DATASETS}
@@ -50,6 +56,10 @@ rule RenderReport:
         permutations=config["analysis"]["permutations"],
         top_n=config["analysis"]["top_n"],
         maaslin2_runs=list(MAASLIN2_RUNS),
+        association_covariates=ASSOCIATIONS["covariates"],
+        association_markers=ASSOCIATIONS["markers"],
+        association_runs=list(ASSOCIATION_RUNS),
+        association_halla=ASSOCIATIONS["halla"],
         seed=config["rand_seed"],
         dmm_chi_replicates=rules.DmmEnterotypes.params.chi_replicates,
         # upstream settings quoted in the methods text
