@@ -7,6 +7,8 @@ def report_inputs(wildcards):
     files = {
         "ps_raw": "<temp>/ps_raw.rds",
         "reads_loss": "<results>/reads_loss_summary.tsv",
+        "dmm": "<temp>/dmm/analysis.rds",
+        "dmm_vst": "<temp>/dmm/vst_genus.rds",
         "kegg_ko": config["resources"]["kegg_ko"],
     }
     files |= {f"ps_{dataset}": f"<temp>/ps/ps_{dataset}.rds" for dataset in DATASETS}
@@ -27,6 +29,7 @@ rule RenderReport:
         # chapters are `{{< include >}}`d partials; listed so that editing one re-renders the report
         chapters=sorted(str(path) for path in Path("workflow/reports").glob("_*.qmd")),
         da_helpers=["workflow/scripts/da_report.R", "workflow/scripts/plots/da_panels.R"],
+        dmm_helpers=["workflow/scripts/plots/dmm.R", "workflow/scripts/plots/pcoa.R"],
     output:
         html="<reports>/report.html",
         pdf="<reports>/report.pdf",
@@ -48,6 +51,7 @@ rule RenderReport:
         top_n=config["analysis"]["top_n"],
         maaslin2_runs=list(MAASLIN2_RUNS),
         seed=config["rand_seed"],
+        dmm_chi_replicates=rules.DmmEnterotypes.params.chi_replicates,
         # upstream settings quoted in the methods text
         batch_size=config["batch_size"],
         trimming=config["trimming"],

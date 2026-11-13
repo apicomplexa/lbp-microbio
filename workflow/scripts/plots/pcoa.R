@@ -65,7 +65,9 @@ plot_pcoa <- function(
   dist,
   color_condition,
   marginal = "density",
-  legend_title = NULL
+  legend_title = NULL,
+  shape_condition = NULL,
+  shape_legend_title = NULL
 ) {
   meta <- as.data.frame(sample_data(phy))
   sample_ids <- labels(dist)
@@ -107,12 +109,26 @@ plot_pcoa <- function(
   scores_df$sample_id <- rownames(scores_df)
   scores_df$group <- cond
 
+  shape_condition <- rlang::enquo(shape_condition)
+  has_shape <- !rlang::quo_is_null(shape_condition)
+  if (has_shape) {
+    shape <- rlang::eval_tidy(shape_condition, data = meta)
+    if (!is.atomic(shape) || !is.null(dim(shape)) || length(shape) != nrow(meta)) {
+      stop("Shape condition must return one value per sample.")
+    }
+    scores_df$shape_group <- factor(shape)
+  }
+
   spider_df <- .pcoa_spider_df(scores_df)
 
   p <- ggplot(scores_df, aes(x = PCoA1, y = PCoA2, color = group)) +
     .pcoa_spider_layer(spider_df) +
     .pcoa_ellipse_layer() +
-    geom_point(size = 0.85, alpha = 0.85) +
+    geom_point(
+      mapping = if (has_shape) aes(shape = shape_group) else NULL,
+      size = if (has_shape) 1.6 else 0.85,
+      alpha = 0.85
+    ) +
     .pcoa_marginal_layers() +
     scale_color_manual(values = cols, name = leg_title) +
     scale_fill_manual(values = cols, name = leg_title) +
@@ -124,6 +140,9 @@ plot_pcoa <- function(
     theme_ggside_void() +
     theme(ggside.panel.scale = 0.2, legend.position = "bottom")
 
+  if (has_shape) {
+    p <- p + labs(shape = shape_legend_title %||% rlang::as_label(shape_condition))
+  }
   print(p)
 
   invisible(list(

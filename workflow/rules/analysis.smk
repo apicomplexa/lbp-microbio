@@ -66,6 +66,40 @@ rule VstDistance:
         "../scripts/vst_distance.R"
 
 
+rule DmmEnterotypes:
+    input:
+        ps="<temp>/ps/ps_genus.rds",
+    output:
+        rds="<temp>/dmm/analysis.rds",
+        ps="<temp>/dmm/ps_genus.rds",
+        scores="<results>/dmm/model_scores.tsv",
+        assignments="<results>/dmm/assignments.tsv",
+        tests="<results>/dmm/association_tests.tsv",
+    conda:
+        "../envs/dmm.yaml"
+    resources:
+        mem_mb=1500,
+    params:
+        seed=config["rand_seed"],
+        detection=config["analysis"]["core"]["detection"],
+        prevalence=config["analysis"]["core"]["prevalence"],
+        max_components=8,
+        chi_replicates=2000,
+    script:
+        "../scripts/dmm_analysis.R"
+
+
+rule DmmVstDistance:
+    input:
+        ps="<temp>/dmm/ps_genus.rds",
+    output:
+        vst="<temp>/dmm/vst_genus.rds",
+    conda:
+        "../envs/da-deseq2.yaml"
+    script:
+        "../scripts/vst_distance.R"
+
+
 rule DESeq2:
     input:
         ps="<temp>/ps/ps_{dataset}.rds",

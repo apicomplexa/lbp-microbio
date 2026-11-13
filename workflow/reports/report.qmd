@@ -34,6 +34,7 @@ source("workflow/scripts/plots/plots_pallet.R")
 source("workflow/scripts/plots/save_figure.R")
 source("workflow/scripts/plots/dendrogram.R")
 source("workflow/scripts/plots/pcoa.R")
+source("workflow/scripts/plots/dmm.R")
 source("workflow/scripts/plots/alpha_violins.R")
 source("workflow/scripts/plots/hill_curves.R")
 source("workflow/scripts/plots/da_dotchart.R")
@@ -72,6 +73,8 @@ da_table <- function(dataset, design, table) {
 {{< include _01_data.qmd >}}
 
 {{< include _02_taxonomy.qmd >}}
+
+{{< include _02b_enterotypes.qmd >}}
 
 {{< include _03_differential_abundance.qmd >}}
 

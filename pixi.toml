@@ -82,6 +82,12 @@ bioconductor-maaslin2 = { version = "==1.22.0", channel = "bioconda" }
 [feature.fa.dependencies]
 picrust2 = { version = "==2.6.4", channel = "bioconda" }
 
+[feature.dmm.dependencies]
+bioconductor-dirichletmultinomial = { channel = "bioconda" }
+r-nnet = ">=7.3_21,<8"
+r-car = ">=3.1_5,<4"
+
+
 # ---------------------------------------------------------------------------
 # Developer tooling: kernels, language servers, linters, formatters.
 # Never exported to workflow/envs.
@@ -99,8 +105,6 @@ pre-commit = ">=4.7.0,<5"
 nbstripout = ">=0.9.1,<0.10"
 arf = { version = ">=0.6.0,<0.7", channel = "conda-forge" }
 
-[feature.ddm.dependencies]
-bioconductor-dirichletmultinomial = { channel = "bioconda" }
 
 # ---------------------------------------------------------------------------
 # Environments. A shared solve-group guarantees that a package present in
@@ -111,13 +115,14 @@ bioconductor-dirichletmultinomial = { channel = "bioconda" }
 # ---------------------------------------------------------------------------
 [environments]
 default = { solve-group = "main" }
-eda-and-dev = { features = ["r", "py", "dev", "plots", "report", "ps", "eco", "deseq2", "maaslin"], solve-group = "main" }
+eda-and-dev = { features = ["r", "py", "dev", "plots", "report", "ps", "eco", "deseq2", "maaslin", "dmm"], solve-group = "main" }
 load-samples = { features = [ "load_and_trim", "dada2" ], no-default-feature = true, solve-group = "main" }
 dada2-pipe = { features = [ "dada2" ], no-default-feature = true, solve-group = "main" }
 dada2-save = { features = [ "r", "dada2", "ps" ], no-default-feature = true, solve-group = "main"  }
 func = { features = [ "fa" ], no-default-feature = true }
 save-func = { features = [ "r", "ps" ], no-default-feature = true, solve-group = "main"  }
 prep-ps = { features = [ "r", "ps", "eco" ], no-default-feature = true, solve-group = "main" }
+dmm = { features = [ "r", "ps", "eco", "dmm" ], no-default-feature = true, solve-group = "main" }
 da-deseq2 = { features = [ "r", "ps", "deseq2" ], no-default-feature = true, solve-group = "main" }
 da-maaslin2 = { features = [ "r", "ps", "maaslin" ], no-default-feature = true, solve-group = "main" }
 report = { features = [ "r", "plots", "ps", "eco", "report" ], no-default-feature = true, solve-group = "main" }

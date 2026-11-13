@@ -1,0 +1,175 @@
+# Identification of native gut microbiota enterotypes
+
+## Methods
+
+Native community types were identified independently of the host LBP phenotype using a
+**Dirichlet–multinomial mixture (DMM)** model (`DirichletMultinomial::dmn`). The input was the
+untransformed genus-level count table, restricted with `microbiome::core` to genera above the detection
+threshold of `r sm$params$core$detection` in more than `r 100 * sm$params$core$prevalence`% of samples.
+The genus table was derived from the core ASV dataset described above; unclassified taxa were retained.
+Models with 1–8 components were fitted using seed `r seed` and compared by their Laplace approximation
+scores (lower values indicate better model support). Two- and three-component solutions were examined
+as alternative community partitions; each sample was assigned to the component with the highest posterior
+membership probability. Cluster numbers are model-specific labels, without an implied ordering or a
+one-to-one correspondence between solutions. Here, “enterotype” denotes a DMM-derived community cluster;
+temporal stability was not assessed.
+
+For visualisation, principal coordinates analysis (PCoA) used Euclidean distances between DESeq2
+variance-stabilised counts of the same retained genera. Point colour denotes the DMM cluster;
+point shape denotes the binary LBP group for the two-component model and the LBP tertile for the
+three-component model. Ellipses, centroid connections and marginal boxplots are grouped by DMM cluster.
+These ordinations visualise the clusters and were not used to fit the DMM models.
+
+Associations between the two-component partition and binary LBP groups, and between the three-component
+partition and LBP tertiles, were tested using Pearson's chi-squared test with a Monte Carlo p-value
+(`r sm$params$dmm_chi_replicates` replicates), Fisher's exact test, and a sex-adjusted multinomial logistic
+regression (`nnet::multinom`). The LBP term in the regression was tested using a type III likelihood-ratio
+test (`car::Anova`). The three tests provide complementary
+assessments of the same association. Reported p-values are unadjusted, with a significance threshold of
+`r alpha`.
+
+```{r}
+#| label: dmm-setup
+#| include: false
+dmm <- readRDS(sm$input$dmm)
+dmm_vst <- readRDS(sm$input$dmm_vst)
+dmm_meta <- data.frame(sample_data(dmm_vst$ps_vst))
+for (k in c(2L, 3L)) {
+  column <- paste0("dmm_k", k)
+  dmm_meta[[column]] <- dmm$assignments[[column]][match(rownames(dmm_meta), dmm$assignments$sample_id)]
+  stopifnot(!anyNA(dmm_meta[[column]]))
+}
+sample_data(dmm_vst$ps_vst) <- sample_data(dmm_meta)
+dmm_best_k <- dmm$scores$k[which.min(dmm$scores$Laplace)]
+```
+
+## Results and interpretation
+
+The DMM analysis included `r nsamples(dmm$ps)` samples and `r ntaxa(dmm$ps)` retained genus-level
+features. The lowest Laplace approximation score among the eight fitted models was obtained for
+**`r dmm_best_k` components**. The table reports all candidate models, so the relative support for the
+two- and three-component solutions can be assessed directly. These two solutions are presented as
+alternative resolutions rather than assumed to be equally supported.
+
+```{r}
+#| label: tbl-dmm-model-scores
+#| tbl-cap: "DMM model comparison; lower Laplace approximation scores indicate better model support."
+kable(dmm$scores, digits = 2, row.names = FALSE)
+```
+
+### Ordination of DMM clusters
+
+::: {#fig-dmm-pcoa layout-ncol=2}
+
+```{r}
+#| label: fig-dmm-pcoa-two
+#| fig-cap: "Two-component solution"
+#| fig-width: 8
+#| fig-height: 7
+p_dmm2 <- plot_pcoa(
+  dmm_vst$ps_vst, dmm_vst$euclidean_dist, dmm_k2, legend_title = "DMM cluster",
+  shape_condition = lbp_normal, shape_legend_title = "LBP group"
+)
+save_figure(p_dmm2$plot, "enterotypes_pcoa_k2", fig_dir, width = 8, height = 7)
+```
+
+```{r}
+#| label: fig-dmm-pcoa-three
+#| fig-cap: "Three-component solution"
+#| fig-width: 8
+#| fig-height: 7
+p_dmm3 <- plot_pcoa(
+  dmm_vst$ps_vst, dmm_vst$euclidean_dist, dmm_k3, legend_title = "DMM cluster",
+  shape_condition = lbp_tertile, shape_legend_title = "LBP tertile"
+)
+save_figure(p_dmm3$plot, "enterotypes_pcoa_k3", fig_dir, width = 8, height = 7)
+```
+
+PCoA of VST Euclidean distances on retained genus counts. Colour denotes DMM cluster; shape denotes the corresponding LBP phenotype.
+
+:::
+
+### Genus composition of the enterotypes
+
+::: {#fig-dmm-genera layout-ncol=2}
+
+```{r}
+#| label: fig-dmm-genera-two
+#| fig-cap: "Two-component solution"
+#| fig-width: 10
+#| fig-height: 9
+p <- plot_dmm_genera(dmm$ps, dmm$assignments, "dmm_k2")
+print(p)
+save_figure(p, "enterotypes_top_genera_k2", fig_dir, width = 10, height = 9)
+```
+
+```{r}
+#| label: fig-dmm-genera-three
+#| fig-cap: "Three-component solution"
+#| fig-width: 10
+#| fig-height: 9
+p <- plot_dmm_genera(dmm$ps, dmm$assignments, "dmm_k3")
+print(p)
+save_figure(p, "enterotypes_top_genera_k3", fig_dir, width = 10, height = 9)
+```
+
+Top 10 classified genera per DMM cluster. White segments include all other retained genera.
+
+:::
+
+### Enterotypes and LBP phenotypes
+
+::: {#fig-dmm-lbp layout-ncol=2}
+
+```{r}
+#| label: fig-dmm-lbp-two
+#| fig-cap: "Two-component solution"
+#| fig-width: 8
+#| fig-height: 6
+p <- plot_dmm_lbp(dmm$assignments, "dmm_k2", "lbp_normal", "LBP group")
+print(p)
+save_figure(p, "enterotypes_lbp_k2", fig_dir, width = 8, height = 6)
+```
+
+```{r}
+#| label: fig-dmm-lbp-three
+#| fig-cap: "Three-component solution"
+#| fig-width: 8
+#| fig-height: 6
+p <- plot_dmm_lbp(dmm$assignments, "dmm_k3", "lbp_tertile", "LBP tertile")
+print(p)
+save_figure(p, "enterotypes_lbp_k3", fig_dir, width = 8, height = 6)
+```
+
+DMM cluster proportions within LBP phenotypes. Each bar sums to 100%; labels show within-group percentages and sample counts.
+
+:::
+
+```{r}
+#| label: tbl-dmm-associations
+#| tbl-cap: "Association between DMM cluster membership and the corresponding LBP phenotype. The multinomial likelihood-ratio test adjusts for sex."
+dmm_test_table <- data.frame(
+  Components = dmm$tests$k,
+  Phenotype = ifelse(dmm$tests$k == 2, "Binary LBP group", "LBP tertile"),
+  Test = dmm$tests$test,
+  p = dmm$tests$pvalue
+)
+kable_p(dmm_test_table, row.names = FALSE)
+```
+
+```{r}
+#| label: dmm-interpretation
+#| results: asis
+for (k in c(2L, 3L)) {
+  t <- dmm$tests[dmm$tests$k == k, ]
+  cat(sprintf(
+    "**%s-component solution.** Chi-squared Monte Carlo p = %s; Fisher's exact p = %s; sex-adjusted multinomial likelihood-ratio p = %s.\n\n",
+    k, format_stat(t$pvalue[1]), format_stat(t$pvalue[2]), format_stat(t$pvalue[3])
+  ))
+}
+if (all(dmm$tests$pvalue >= alpha)) {
+  cat("None of the tests detected a statistically significant association between DMM-derived enterotypes and the corresponding LBP phenotype. Thus, in this cohort, the two- and three-component community partitions did not provide evidence of distinct enterotypes associated with host LBP categories. This does not establish equivalence between LBP groups or exclude smaller associations. The cross-sectional analysis cannot determine whether LBP affects community structure, whether microbiota affect LBP, or whether the inferred clusters are stable over time.\n")
+} else {
+  cat("At least one test detected an association at the stated significance threshold. The results should be considered separately for each partition and test; these cross-sectional associations do not establish causality or temporal stability of the inferred clusters.\n")
+}
+```
