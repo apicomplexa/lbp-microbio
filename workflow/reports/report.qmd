@@ -45,7 +45,11 @@ alpha <- sm$params$alpha
 lfc_threshold <- sm$params$lfc_threshold
 permutations <- as.integer(sm$params$permutations)
 top_n <- sm$params$top_n
-reference <- sm$params$reference
+# The chapters are written for the tertile and binary designs, which share one reference level;
+# other designs in config are computed by the workflow but not shown here.
+references <- unlist(sm$params$references)
+reference <- references[["tertile"]]
+stopifnot(references[["binary"]] == reference)
 covariates <- sm$params$covariates
 designs <- unlist(sm$params$designs) # c(tertile = "lbp_tertile", binary = "lbp_normal")
 fig_dir <- sm$output$figures

@@ -24,7 +24,7 @@ ps_summary <- function(p) {
 format_stat <- function(x) formatC(x, digits = 3, format = "g")
 beta_results <- function(dist, p, interpret = TRUE) {
   m <- meta_of(p)
-  for (d in names(designs)) {
+  for (d in intersect(names(designs), names(legend_titles))) {
     g <- designs[[d]]
     bd <- betadisper_test(dist, m[labels(dist), g])$anova
     pm <- permanova(dist, m, g, covariates = covariates, permutations = permutations, seed = seed)
