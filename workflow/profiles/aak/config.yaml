@@ -3,7 +3,7 @@
 # It replaces workflow/profiles/default entirely (no inheritance).
 software-deployment-method:
   - conda
-cores: 24
+cores: 26
 resources:
   - mem_mb=94000
   - sra_jobs=4

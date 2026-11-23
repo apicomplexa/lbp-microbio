@@ -6,6 +6,12 @@
 association_models <- read.delim(sm$input$association_models, check.names = FALSE)
 association_counts <- read.delim(sm$input$association_counts, check.names = FALSE)
 association_edges <- read.delim(sm$input$association_edges, check.names = FALSE)
+log_markers <- vapply(
+  Filter(\(spec) identical(spec$transform, "LOG"), sm$params$association_markers),
+  `[[`,
+  character(1),
+  "label"
+)
 ```
 
 ## Models and preprocessing
@@ -20,8 +26,9 @@ Thus, associations of other anthropometric predictors are conditional on BMI.
 For each predictor, samples with a missing or nonfinite predictor or required covariate are excluded.
 DESeq2 and all MaAsLin2 methods receive the same samples and genera; genera with zero counts in all retained
 samples are removed. Constant covariates are omitted after sample selection. Remaining continuous covariates
-and the predictor are centered and scaled to unit sample standard deviation. No predictor is log-transformed
-in the current configuration. Sample exclusions, model formulas, omitted covariates and scaling parameters
+and the predictor are centered and scaled to unit sample standard deviation. Laboratory predictors
+(`r paste(log_markers, collapse = ", ")`) are natural-log transformed before scaling, so their coefficients
+refer to one SD of the log value; the other predictors are used on their original scale. Sample exclusions, model formulas, omitted covariates and scaling parameters
 are exported with the results. Rank-deficient designs are rejected rather than resolved by dropping covariates.
 
 DESeq2 fits negative binomial models to the integer counts using `poscounts` size factors,

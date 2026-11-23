@@ -6,7 +6,7 @@
 samples: config/samples.tsv
 samples_no_batch: config/samples_no_batch.tsv
 samples_index_col: Run
-batch_size: 20
+batch_size: 100
 rand_seed: 8092003
 
 # Snakemake pathvars: write "<results>/x.tsv" in rules instead of hard-coding
@@ -54,11 +54,15 @@ analysis:
       variable: lbp_tertile
       levels: [Low LBP, Normal LBP, High LBP]
       reference: Normal LBP
-    binary:
+    binary_center_vs_marginal:
       variable: lbp_normal
       levels: [Normal LBP, Abnormal LBP]
       reference: Normal LBP
-  covariates: [d_sex, batch] # single-level covariates are dropped at fit time
+    binary_median:
+      variable: lbp_half
+      levels: [Low LBP, High LBP]
+      reference: Low LBP
+  covariates: [d_sex, Host_age, hcd_bmi, batch] # single-level covariates are dropped at fit time
   kegg_exclude_categories: [Human Diseases]
   alpha: 0.05 # one significance threshold for every test in the report
   lfc_threshold: 1 # volcano plot effect-size guides
@@ -79,14 +83,14 @@ analysis:
     exclude_maaslin2_runs: [LM_CLR_LOG] # LOG is undefined for negative CLR values
     # Continuous predictors are scaled to one SD; no automatic log transformation.
     markers:
-      lpb: {label: LBP, transform: NONE}
-      lab_ms_chol: {label: Total cholesterol, transform: NONE}
-      lab_ms_crphs: {label: hsCRP, transform: NONE}
-      lab_ms_cyc: {label: Cystatin C, transform: NONE}
-      lab_ms_hdl: {label: HDL cholesterol, transform: NONE}
-      lab_ms_ldl: {label: LDL cholesterol, transform: NONE}
-      lab_ms_trig: {label: Triglycerides, transform: NONE}
-      labd_ms_hba1c_ngsp: {label: HbA1c, transform: NONE}
+      lpb: {label: LBP, transform: LOG}
+      lab_ms_chol: {label: Total cholesterol, transform: LOG}
+      lab_ms_crphs: {label: hsCRP, transform: LOG}
+      lab_ms_cyc: {label: Cystatin C, transform: LOG}
+      lab_ms_hdl: {label: HDL cholesterol, transform: LOG}
+      lab_ms_ldl: {label: LDL cholesterol, transform: LOG}
+      lab_ms_trig: {label: Triglycerides, transform: LOG}
+      labd_ms_hba1c_ngsp: {label: HbA1c, transform: LOG}
       GFR: {label: GFR, transform: NONE}
       hcd_bmi: {label: BMI, transform: NONE}
       hcd_weight_kg: {label: Weight, transform: NONE}

@@ -45,6 +45,8 @@ r-ggpubr = ">=1.0.0,<2"
 r-ggside = { version = ">=0.4.1,<0.5", channel = "conda-forge" }
 r-patchwork = { version = ">=1.3.2,<2", channel = "conda-forge" }
 r-dendextend = { version = ">=1.19.1,<2", channel = "conda-forge" }
+seaborn = ">=0.13.2,<0.14"
+
 
 # Report rendering (Quarto / R Markdown). Combine with the analysis features a
 # report needs, e.g. a report rule env `features = ["r", "plots", "ps", "eco", "report"]`.
