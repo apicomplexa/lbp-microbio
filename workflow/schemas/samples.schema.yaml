@@ -183,6 +183,12 @@ properties:
     type: string
     enum: [Низкий ЛПБ, Средний ЛПБ, Высокий ЛПБ]
     description: LBP tertile group (low, middle, high)
+  lbp_tertile:
+    type: string
+    description: lpb_tertile in English (set in _eda_meta.py.ipynb; checked against analysis.designs in common.smk)
+  lbp_normal:
+    type: string
+    description: Binary LBP group, middle tertile against low + high (set in _eda_meta.py.ipynb; checked against analysis.designs in common.smk)
   lpb:
     $ref: "#/$defs/number"
     description: Serum lipopolysaccharide-binding protein (LBP), ng/mL

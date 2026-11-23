@@ -28,6 +28,15 @@ def report_inputs(wildcards):
     return files
 
 
+# The report text assumes a single baseline level for every design.
+_references = {design["reference"] for design in DESIGNS.values()}
+if len(_references) != 1:
+    raise ValueError(
+        f"The report text assumes one shared reference level, got {sorted(_references)} in analysis.designs"
+    )
+REPORT_REFERENCE = _references.pop()
+
+
 rule RenderReport:
     input:
         unpack(report_inputs),
@@ -46,9 +55,9 @@ rule RenderReport:
     conda:
         "../envs/report.yaml"
     params:
-        designs=DESIGNS,
+        designs={name: design["variable"] for name, design in DESIGNS.items()},
         da_datasets=config["analysis"]["da_datasets"],
-        reference=config["analysis"]["lbp_reference"],
+        reference=REPORT_REFERENCE,
         covariates=config["analysis"]["covariates"],
         core=config["analysis"]["core"],
         alpha=config["analysis"]["alpha"],

@@ -5,26 +5,22 @@ source("workflow/scripts/ko_to_pathways.R")
 
 # -- helpers --
 
-#' Replace the original Russian `lpb_tertile` column with English `lbp_tertile` / `lbp_normal` factors.
-recode_sample_data <- function(sdata, labels, reference) {
-  labels <- unlist(labels)
-  levels_found <- unique(as.character(sdata$lpb_tertile))
-  unknown <- setdiff(levels_found, names(labels))
-  if (length(unknown) > 0) {
-    stop("lpb_tertile level(s) missing from params$lbp_labels: ", paste(unknown, collapse = ", "))
+#' Turn the design variables (config `analysis.designs`, columns defined in `_eda_meta.py.ipynb`) and covariates
+#' into factors, with levels in the config order.
+#' @param designs Named list of designs, each a list with `variable` and `levels`.
+recode_sample_data <- function(sdata, designs) {
+  for (design in designs) {
+    variable <- design$variable
+    levels <- unlist(design$levels)
+    if (!variable %in% colnames(sdata)) {
+      stop("Design variable '", variable, "' is not a sample-sheet column")
+    }
+    unknown <- setdiff(unique(na.omit(sdata[[variable]])), levels)
+    if (length(unknown) > 0) {
+      stop("Design variable '", variable, "' has values not among its levels: ", paste(unknown, collapse = ", "))
+    }
+    sdata[[variable]] <- factor(sdata[[variable]], levels = levels)
   }
-  if (!reference %in% labels) {
-    stop("lbp_reference '", reference, "' is not among the lbp_labels values: ", paste(labels, collapse = ", "))
-  }
-
-  lbp <- unname(labels[as.character(sdata$lpb_tertile)])
-  # Low / Normal / High in that order, whatever the order of the params
-  tertile_levels <- unname(labels[c("Низкий ЛПБ", "Средний ЛПБ", "Высокий ЛПБ")])
-  sdata$lbp_tertile <- factor(lbp, levels = tertile_levels)
-  sdata$lbp_normal <- factor(
-    ifelse(lbp == reference, reference, paste("Abnormal", "LBP")),
-    levels = c(reference, "Abnormal LBP")
-  )
   sdata$lpb_tertile <- NULL
   sdata$d_sex <- factor(sdata$d_sex)
   sdata$batch <- factor(sdata$batch)
@@ -59,7 +55,7 @@ annotate <- function(ids, meta, key, from) {
 
 ps_raw <- readRDS(snakemake@input$ps_raw)
 sdata <- data.frame(sample_data(ps_raw), check.names = FALSE) |>
-  recode_sample_data(snakemake@params$lbp_labels, snakemake@params$lbp_reference)
+  recode_sample_data(snakemake@params$designs)
 sdata <- sample_data(sdata)
 
 ps_asv <- microbiome::core(

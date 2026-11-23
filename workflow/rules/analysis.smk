@@ -2,8 +2,8 @@
 # Cheap steps (PERMANOVA, alpha diversity, plots) run inside the report, see report.smk.
 
 DATASETS = ["asv", "genus", "ko", "metacyc", "kegg"]
-# design wildcard -> grouping column of the recoded sample_data (see prepare_phyloseqs.R)
-DESIGNS = {"tertile": "lbp_tertile", "binary": "lbp_normal"}
+# design wildcard -> {variable, levels, reference} from config analysis.designs; levels applied in prepare_phyloseqs.R
+DESIGNS = config["analysis"]["designs"]
 MAASLIN2_RUNS = {
     f"{grid['model']}_{norm}_{tr}": {"model": grid["model"], "normalization": norm, "transform": tr}
     for grid in config["analysis"]["maaslin2_grid"]
@@ -48,8 +48,7 @@ rule PreparePhyloseqs:
     params:
         core_detection=config["analysis"]["core"]["detection"],
         core_prevalence=config["analysis"]["core"]["prevalence"],
-        lbp_labels=config["analysis"]["lbp_labels"],
-        lbp_reference=config["analysis"]["lbp_reference"],
+        designs=DESIGNS,
         kegg_exclude_categories=config["analysis"]["kegg_exclude_categories"],
     script:
         "../scripts/prepare_phyloseqs.R"
@@ -111,8 +110,8 @@ rule DESeq2:
     resources:
         mem_mb=lambda wc: MEM_MB.get(wc.dataset, MEM_MB_DEFAULT),
     params:
-        group_var=lambda wc: DESIGNS[wc.design],
-        reference=config["analysis"]["lbp_reference"],
+        group_var=lambda wc: DESIGNS[wc.design]["variable"],
+        reference=lambda wc: DESIGNS[wc.design]["reference"],
         covariates=config["analysis"]["covariates"],
     script:
         "../scripts/da_deseq2.R"
@@ -130,8 +129,8 @@ rule Maaslin2:
     resources:
         mem_mb=lambda wc: MEM_MB.get(wc.dataset, MEM_MB_DEFAULT),
     params:
-        group_var=lambda wc: DESIGNS[wc.design],
-        reference=config["analysis"]["lbp_reference"],
+        group_var=lambda wc: DESIGNS[wc.design]["variable"],
+        reference=lambda wc: DESIGNS[wc.design]["reference"],
         covariates=config["analysis"]["covariates"],
         model=lambda wc: MAASLIN2_RUNS[wc.run]["model"],
         normalization=lambda wc: MAASLIN2_RUNS[wc.run]["normalization"],

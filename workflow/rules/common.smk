@@ -7,6 +7,12 @@ from snakemake.utils import validate
 # Fails early with a readable message on a missing key or a typo in config/config.yaml.
 validate(config, schema="../schemas/config.schema.yaml")
 
+for name, design in config["analysis"]["designs"].items():
+    if design["reference"] not in design["levels"]:
+        raise ValueError(
+            f"analysis.designs.{name}: reference '{design['reference']}' is not among levels {design['levels']}"
+        )
+
 samples_sheet = Path(config["samples"])
 if samples_sheet.is_file():
 
@@ -17,6 +23,19 @@ if samples_sheet.is_file():
     )
 
     validate(SAMPLES, schema="../schemas/samples.schema.yaml")
+
+    for name, design in config["analysis"]["designs"].items():
+        if design["variable"] not in SAMPLES.columns:
+            raise ValueError(f"analysis.designs.{name}: column '{design['variable']}' is not in {samples_sheet}")
+        values = SAMPLES[design["variable"]]
+        if values.isna().any():
+            raise ValueError(f"analysis.designs.{name}: column '{design['variable']}' has missing values")
+        unknown = sorted(set(values) - set(design["levels"]))
+        if unknown:
+            raise ValueError(
+                f"analysis.designs.{name}: column '{design['variable']}' has values {unknown} "
+                f"not among levels {design['levels']}"
+            )
 
     wildcard_constraints:
         sample="|".join(SAMPLES.index),

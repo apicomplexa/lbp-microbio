@@ -94,14 +94,29 @@ properties:
             maximum: 1
             description: microbiome::core() prevalence threshold (share of samples)
         required: [detection, prevalence]
-      lbp_labels:
+      designs:
         type: object
+        description: Tested designs; each key becomes a {design} wildcard in result paths
+        minProperties: 1
+        propertyNames:
+          pattern: "^[a-z0-9_]+$"
         additionalProperties:
-          type: string
-        description: Sample-sheet lpb_tertile level -> English label; must cover every level
-      lbp_reference:
-        type: string
-        description: Reference level (one of the lbp_labels values) for all contrasts
+          type: object
+          additionalProperties: false
+          properties:
+            variable:
+              type: string
+              description: Sample-sheet column holding the group of each sample
+            levels:
+              type: array
+              items: {type: string}
+              minItems: 2
+              uniqueItems: true
+              description: Allowed values of the variable, in factor order
+            reference:
+              type: string
+              description: Baseline level of the contrasts (one of levels)
+          required: [variable, levels, reference]
       covariates:
         type: array
         items:
@@ -193,8 +208,7 @@ properties:
         required: [covariates, categorical_covariates, exclude_maaslin2_runs, markers, halla]
     required:
       - core
-      - lbp_labels
-      - lbp_reference
+      - designs
       - covariates
       - kegg_exclude_categories
       - alpha

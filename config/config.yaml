@@ -47,12 +47,17 @@ analysis:
   core:
     detection: 1
     prevalence: 0.05
-  # Sample-sheet LBP tertile levels -> labels used in models, tables and figures
-  lbp_labels:
-    "Низкий ЛПБ": Low LBP
-    "Средний ЛПБ": Normal LBP
-    "Высокий ЛПБ": High LBP
-  lbp_reference: Normal LBP
+  # Tested designs; key = {design} wildcard (result paths). Each variable is a sample-sheet column
+  # defined in workflow/notebooks/_eda_meta.py.ipynb; levels set the factor order, reference is the contrast baseline.
+  designs:
+    tertile:
+      variable: lbp_tertile
+      levels: [Low LBP, Normal LBP, High LBP]
+      reference: Normal LBP
+    binary:
+      variable: lbp_normal
+      levels: [Normal LBP, Abnormal LBP]
+      reference: Normal LBP
   covariates: [d_sex, batch] # single-level covariates are dropped at fit time
   kegg_exclude_categories: [Human Diseases]
   alpha: 0.05 # one significance threshold for every test in the report
