@@ -1,0 +1,25 @@
+# Workflow profile for the 24-core / 100 GB machine. Not auto-discovered:
+#   pixi run workflow --workflow-profile workflow/profiles/aak
+# It replaces workflow/profiles/default entirely (no inheritance).
+software-deployment-method:
+  - conda
+cores: 24
+resources:
+  - mem_mb=94000
+  - sra_jobs=4
+rerun-incomplete: true
+keep-going: true
+printshellcmds: true
+show-failed-logs: true
+# conda-prefix: ~/.snakemake/conda
+set-threads:
+  LearnErrors: 12
+  AVSCalling: 24
+  ChimeraRemoval: 24
+  AssignTaxonomy: 24
+  FunctionalAnalysis: 24
+set-resources:
+  LoadFastqBySRR:
+    sra_jobs: 1
+  FunctionalAnalysis:
+    mem_mb: 32000
