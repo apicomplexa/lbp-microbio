@@ -1,4 +1,4 @@
-# Continuous laboratory and anthropometric associations
+# Continuous laboratory and anthropometric associations {#sec-continuous-associations}
 
 ```{r}
 #| label: association-setup

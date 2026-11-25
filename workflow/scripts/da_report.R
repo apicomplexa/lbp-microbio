@@ -101,14 +101,23 @@ da_top_table <- function(dataset, design, contrast) {
   cat("\n\n")
 }
 
-#' Contrasts in the shared figures, ordered from tertile to binary designs.
+#' Contrasts in the shared figures: the tertile design (levels other than the reference against it) and the median
+#' split (High vs Low). Contrast strings match the result tables; titles are display names.
 da_panel_contrasts <- function() {
+  tertile_levels <- c("Low LBP", "High LBP")
+  stopifnot(!references[["tertile"]] %in% tertile_levels)
   data.frame(
-    design = c("tertile", "tertile", "binary"),
-    contrast = contrast_name(c("Low LBP", "High LBP", "Abnormal LBP"), reference),
-    title = c("Low vs Normal", "High vs Normal", "Abnormal vs Normal")
+    design = c("tertile", "tertile", "binary_median"),
+    contrast = c(
+      contrast_name(tertile_levels, references[["tertile"]]),
+      contrast_name("High LBP", references[["binary_median"]])
+    ),
+    title = c("Low vs Normal", "High vs Normal", "Above vs below median")
   )
 }
+
+#' Height (inches) of a volcano figure with one row of panels per dataset.
+da_volcano_panel_height <- function(n_datasets) 1.2 + 3 * n_datasets
 
 # Existing plot helpers print as well as return their plot. Use a temporary null device
 # while exporting the individual plots, then print only the assembled report figure.
@@ -122,7 +131,7 @@ da_panel_contrasts <- function() {
   fun()
 }
 
-#' One volcano figure: datasets in rows and the three contrasts in columns.
+#' One volcano figure: datasets in rows and the contrasts of `da_panel_contrasts()` in columns.
 da_volcano_panels <- function(datasets, labels, prefix = "da") {
   specs <- da_panel_contrasts()
   plots <- list()
@@ -137,7 +146,7 @@ da_volcano_panels <- function(datasets, labels, prefix = "da") {
     }
   }
   p <- plot_da_panels(plots, titles, ncol = 3, kind = "volcano")
-  save_figure(p, paste0(prefix, "_volcano_panels"), fig_dir, 8, 7)
+  save_figure(p, paste0(prefix, "_volcano_panels"), fig_dir, 8, da_volcano_panel_height(length(datasets)))
   print(p)
   invisible(p)
 }

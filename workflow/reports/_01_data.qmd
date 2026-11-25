@@ -5,8 +5,9 @@
 #| include: false
 source("workflow/scripts/plots/reads_loss.R")
 cfg <- sm$params
-cov_used <- suppressMessages(model_covariates(meta, covariates))
-n_batches <- nlevels(droplevels(meta$batch))
+code_list <- \(x) if (length(x) > 0) paste0("`", x, "`", collapse = ", ") else "none"
+cov_dropped_txt <- code_list(covariates_dropped)
+cov_used_txt <- code_list(covariates_used)
 ```
 
 ## Cohort and sample sheet
@@ -19,28 +20,77 @@ source of sample metadata for the analyses. The final dataset contains `r nrow(m
 
 ### LBP groups
 
-The grouping variable is the tertile of serum lipopolysaccharide-binding protein (LBP) concentration, as given in the
-clinical metadata. The tertiles are labelled `r paste(levels(meta$lbp_tertile), collapse = ", ")` (lowest, middle and
-highest tertile). The middle tertile (`r reference`) is the reference level in every model. Two designs are analysed
-throughout the report:
+The grouping variables are derived from the serum lipopolysaccharide-binding protein (LBP) concentration (`lpb`
+in the sample sheet). They are columns of the sample sheet, defined before the pipeline is run and taken as given in
+the analyses. Two designs are analysed throughout the report:
 
-- **tertile**: three groups (`lbp_tertile`); contrasts are each of the Low and High groups against `r reference`.
-- **binary**: two groups (`lbp_normal`), `r reference` (middle tertile) against Abnormal LBP (low or high tertile
-  combined).
+- **`r design_labels[["tertile"]]`** (`r designs[["tertile"]]`): three groups, `r paste(levels(meta[[designs[["tertile"]]]]), collapse = ", ")`
+  (lowest, middle and highest tertile of the sample). The reference level in every model is
+  `r level_label("tertile", references[["tertile"]])`; contrasts are each of the other groups against it.
+- **`r design_labels[["binary_median"]]`** (`r designs[["binary_median"]]`): two groups, samples below and above the
+  sample median of serum LBP (`r paste(table(meta[[designs[["binary_median"]]]]), collapse = "/")` samples). The levels are
+  `r paste(levels(meta[[designs[["binary_median"]]]]), collapse = ", ")`. The reference level is
+  `r level_label("binary_median", references[["binary_median"]])`.
 
 ### Covariates
 
-Models and permutation tests are adjusted for sex (`d_sex`) and, when it has more than one level, `batch`. Batch is
-not a laboratory batch: it is the random batch used for ASV calling, assigned
-by shuffling the samples into batches of about `r cfg$batch_size` samples (the batch size is enlarged so that the last
-batch holds at least 70% of the nominal size). Covariates with a single level are dropped from every model. Here the number of batches is `r n_batches`, so the covariates used are
-`r paste(cov_used, collapse = ", ")`.
+Models and permutation tests can be adjusted for the covariates listed in the configuration:
+
+```{r}
+#| label: data-covariates-list
+#| results: asis
+cov_desc <- c(
+  d_sex = "sex",
+  Host_age = "age at sampling, years",
+  hcd_bmi = "body-mass index",
+  batch = "random batch used for ASV calling (see below)"
+)
+cov_type <- ifelse(covariates %in% covariates_continuous, "continuous", "categorical")
+cat(sprintf("- `%s`: %s (%s)\n", covariates, ifelse(covariates %in% names(cov_desc), cov_desc[covariates], "covariate"), cov_type), sep = "")
+```
+
+Batch is not a laboratory batch: it is the random batch used for ASV calling, assigned by shuffling the samples into
+batches of about `r cfg$batch_size` samples (the batch size is enlarged so that the last batch holds at least 70% of the
+nominal size). A covariate with a single level is dropped from every model. In this run the dropped covariates are
+`r cov_dropped_txt`, so the models use `r cov_used_txt`.
 
 ```{r}
 #| label: tbl-data-samples
-#| tbl-cap: "Number of samples per LBP tertile and sex."
-tab <- as.data.frame.matrix(addmargins(table(meta$lbp_tertile, meta$d_sex)))
-kable(cbind(`LBP tertile` = rownames(tab), tab), row.names = FALSE)
+#| tbl-cap: "Characteristics of the samples overall and by group of both designs. Counts are n (% of the column); age, BMI and serum LBP are median [interquartile range]. No statistical tests were performed."
+tab1 <- cohort_table(
+  meta,
+  groups = setNames(as.list(designs[names(design_labels)]), c("Tertile", "Median split")),
+  vars = list(
+    count = c(Sex = "d_sex", `Case status` = "case", Obesity = "hcd_obesity_kyh"),
+    median = c(Age = "Host_age", BMI = "hcd_bmi", `Serum LBP` = "lpb")
+  )
+)
+kable(tab1, align = c("l", rep("r", ncol(tab1) - 1)))
+```
+
+```{r}
+#| label: fig-data-lbp-distribution
+#| fig-cap: !expr 'sprintf("Distribution of serum LBP (`lpb`, log scale) across all %d samples. Vertical lines show the group boundaries, taken as the midpoint between the largest value of a group and the smallest value of the next group: dashed, boundaries of the tertile groups; solid, boundary of the median split.", nrow(meta))'
+#| fig-width: 7
+#| fig-height: 4
+p <- plot_lbp_distribution(
+  meta, "lpb", designs[["tertile"]], designs[["binary_median"]],
+  xlab = "Serum LBP (log scale)"
+)
+print(p)
+save_figure(p, "data_lbp_distribution", fig_dir, width = 7, height = 4)
+```
+
+```{r}
+#| label: fig-data-covariates
+#| fig-cap: "Age, BMI and sex by LBP group for the tertile design (top) and the median split (bottom). Violins with box plots and individual samples (age, BMI); stacked bars show the proportion of each sex."
+#| fig-width: 9
+#| fig-height: 8
+p <- plot_cohort_covariates(
+  meta, setNames(designs[names(design_labels)], design_labels[names(design_labels)])
+)
+print(p)
+save_figure(p, "data_covariates_by_group", fig_dir, width = 9, height = 8)
 ```
 
 ## Amplicon processing
@@ -96,7 +146,7 @@ Five datasets are derived from it and used in the following chapters.
 - **KEGG pathways.** KO abundances aggregated to KEGG pathways with the upper-half mean (ranking the KOs of a pathway in
   each sample and averaging the top half); pathways of the categories
   `r paste(cfg$kegg_exclude_categories, collapse = ", ")` are excluded.
-  Chapter 4 describes the functional datasets in detail.
+  @sec-functional-diversity describes the functional datasets in detail.
 
 ```{r}
 #| label: tbl-data-datasets

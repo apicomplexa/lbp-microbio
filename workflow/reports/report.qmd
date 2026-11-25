@@ -9,6 +9,8 @@ params:
   # Written by rule RenderReport (workflow/scripts/render_report.R): list(input, output, params) of the rule.
   # The default lets the report be re-rendered by hand after one workflow run.
   snakemake: data/temp/report/snakemake.rds
+  # Render the sensitivity analysis of chapter 2 (rarefaction + Bray–Curtis): quarto render ... -P sensitivity:true
+  sensitivity: false
 ---
 
 ```{r}
@@ -39,26 +41,53 @@ source("workflow/scripts/plots/alpha_violins.R")
 source("workflow/scripts/plots/hill_curves.R")
 source("workflow/scripts/plots/da_dotchart.R")
 source("workflow/scripts/plots/volcano.R")
+source("workflow/scripts/plots/cohort.R")
 
 seed <- as.integer(sm$params$seed) # integer: inline R would print 8.092003e+06
 alpha <- sm$params$alpha
 lfc_threshold <- sm$params$lfc_threshold
 permutations <- as.integer(sm$params$permutations)
 top_n <- sm$params$top_n
-# The chapters are written for the tertile and binary designs, which share one reference level;
-# other designs in config are computed by the workflow but not shown here.
-references <- unlist(sm$params$references)
-reference <- references[["tertile"]]
-stopifnot(references[["binary"]] == reference)
 covariates <- sm$params$covariates
-designs <- unlist(sm$params$designs) # c(tertile = "lbp_tertile", binary = "lbp_normal")
-fig_dir <- sm$output$figures
+# All designs of config analysis.designs: name -> grouping variable, name -> reference level
+designs <- unlist(sm$params$designs)
+references <- unlist(sm$params$references)
+# The chapters are written for these two designs; other designs in config are computed but not shown here.
+design_labels <- c(tertile = "LBP tertile", binary_median = "LBP median split")
+stopifnot(all(names(design_labels) %in% names(designs)))
+fig_dir <- sm$output$figure
+
+# Display names of design levels in figures and text. Data files and DA result tables keep the config levels
+# (e.g. contrast "High LBP vs Low LBP"); only the median split is renamed, so that its halves are not confused
+# with the lowest / highest tertile.
+level_labels <- list(binary_median = c("Low LBP" = "Below-median LBP", "High LBP" = "Above-median LBP"))
+# Display name of one level of a design, e.g. level_label("binary_median", references[["binary_median"]])
+level_label <- function(design, level) {
+  if (design %in% names(level_labels)) unname(level_labels[[design]][level]) else level
+}
+relabel_levels <- function(df) {
+  for (d in names(level_labels)) {
+    v <- designs[[d]]
+    if (v %in% names(df)) {
+      df[[v]] <- factor(df[[v]], levels = names(level_labels[[d]]), labels = unname(level_labels[[d]]))
+    }
+  }
+  df
+}
+relabel_ps <- function(p) {
+  sample_data(p) <- sample_data(relabel_levels(data.frame(sample_data(p), check.names = FALSE)))
+  p
+}
 
 ps_raw <- readRDS(sm$input$ps_raw)
 datasets <- c("asv", "genus", "ko", "metacyc", "kegg")
-ps <- setNames(lapply(datasets, \(d) readRDS(sm$input[[paste0("ps_", d)]])), datasets)
-vst <- setNames(lapply(datasets, \(d) readRDS(sm$input[[paste0("vst_", d)]])), datasets)
-meta <- data.frame(sample_data(ps$asv))
+ps <- setNames(lapply(datasets, \(d) relabel_ps(readRDS(sm$input[[paste0("ps_", d)]]))), datasets)
+vst <- setNames(lapply(datasets, \(d) {
+  v <- readRDS(sm$input[[paste0("vst_", d)]])
+  v$ps_vst <- relabel_ps(v$ps_vst)
+  v
+}), datasets)
+meta <- data.frame(sample_data(ps$asv), check.names = FALSE)
 
 # kable() with p-value columns kept readable: digits = 3 would print small p-values as 0.000
 kable_p <- function(x, digits = 3, ...) {
@@ -66,6 +95,54 @@ kable_p <- function(x, digits = 3, ...) {
   p_cols <- grepl("^(p|pvalue|padj|pval|qval|min_qval)$|^Pr\\(", names(x))
   x[p_cols] <- lapply(x[p_cols], \(v) ifelse(is.na(v), NA, formatC(v, digits = 3, format = "g")))
   knitr::kable(x, digits = digits, ...)
+}
+
+format_stat <- function(x) formatC(x, digits = 3, format = "g")
+
+# Sample tertiles of a continuous covariate, for colour strips (e.g. Host_age, hcd_bmi); labels show the limits
+tertile_bins <- function(x, digits = 3) {
+  cut(x, stats::quantile(x, 0:3 / 3, na.rm = TRUE), include.lowest = TRUE, dig.lab = digits)
+}
+
+# Covariates of the models, split by type; single-level ones are dropped from every model
+covariates_used <- suppressMessages(model_covariates(meta, covariates))
+covariates_dropped <- setdiff(covariates, covariates_used)
+covariates_continuous <- covariates[vapply(covariates, \(v) is.numeric(meta[[v]]), logical(1))]
+
+# Metadata of a phyloseq object as data.frame
+meta_of <- function(p) data.frame(sample_data(p), check.names = FALSE)
+
+# Dispersion test and PERMANOVA of the group term for each design of `design_labels`, printed as markdown
+# (chunk option results: asis).
+beta_results <- function(dist, p, interpret = TRUE) {
+  m <- meta_of(p)
+  for (d in names(design_labels)) {
+    g <- designs[[d]]
+    bd <- betadisper_test(dist, m[labels(dist), g])$anova
+    pm <- permanova(dist, m, g, covariates = covariates, permutations = permutations, seed = seed)
+    p_bd <- bd[1, "Pr(>F)"]
+    p_pm <- pm[g, "Pr(>F)"]
+    cat(sprintf("**%s.** ANOVA of within-group dispersions: p = %s. ", design_labels[[d]], format_stat(p_bd)))
+    if (interpret) {
+      cat(if (p_bd < alpha) "Within-group dispersions differed significantly. " else "No significant difference in within-group dispersions was detected. ")
+    }
+    cat(sprintf("PERMANOVA: R² = %s, p = %s. ", format_stat(pm[g, "R2"]), format_stat(p_pm)))
+    if (interpret) {
+      if (p_pm < alpha) {
+        cat(sprintf("Community composition differed significantly between groups; the grouping accounted for %s%% of the total variation after adjustment for covariates. ", format_stat(100 * pm[g, "R2"])))
+        if (p_bd < alpha) cat("Because within-group dispersions also differed, the PERMANOVA result may reflect differences in both composition and dispersion. ")
+      } else {
+        cat("No statistically significant difference in beta diversity was detected between groups. ")
+      }
+    }
+    cat("\n\n")
+  }
+}
+
+# Mahalanobis outliers of a PCoA, printed as text
+report_outliers <- function(pcoa) {
+  out <- pcoa_outliers(pcoa)
+  cat("Mahalanobis outliers:", if (length(out) > 0) paste(out, collapse = ", ") else "none", "\n")
 }
 
 # One of the DA tables of rule DaSummary / DESeq2, e.g. da_table("genus", "tertile", "overlap")

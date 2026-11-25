@@ -4,7 +4,6 @@
 #| label: fda-setup
 #| include: false
 source("workflow/scripts/da_report.R")
-used_covariates <- suppressMessages(model_covariates(meta, covariates))
 maaslin2_parts <- strsplit(unlist(sm$params$maaslin2_runs), "_")
 maaslin2_models <- unique(sapply(maaslin2_parts, `[`, 1))
 maaslin2_norms <- unique(sapply(maaslin2_parts, `[`, 2))
@@ -13,11 +12,15 @@ maaslin2_transforms <- unique(sapply(maaslin2_parts, `[`, 3))
 
 ## Methods
 
-Differential abundance was tested on two PICRUSt2 predictions: KEGG Orthology (KO) abundances and KEGG pathway
-abundances. KEGG pathway abundances are upper-half means of the KO abundances belonging to each pathway (chapter 4),
-after excluding the categories specified in the functional diversity methods. MetaCyc pathway abundances are not tested. The designs, reference
-level ("`r reference`"), covariates (`r paste(used_covariates, collapse = ", ")` after dropping single-level ones) and
-significance threshold (`r alpha`) are the same as for the taxa.
+Differential abundance was tested on the PICRUSt2-based KEGG pathway abundances. These are upper-half means of the
+KO abundances belonging to each pathway (@sec-functional-diversity), after excluding the categories specified in the functional
+diversity methods. KEGG Orthology (KO) abundances and MetaCyc pathway abundances are not tested in this chapter. The
+designs (`tertile`, reference level "`r level_label("tertile", references[["tertile"]])`"; `binary_median`, the median
+split with reference level "`r level_label("binary_median", references[["binary_median"]])`", contrast
+`r contrast_name(level_label("binary_median", "High LBP"), level_label("binary_median", references[["binary_median"]]))`),
+covariates (`r paste(covariates_used, collapse = ", ")` after dropping single-level ones, here
+`r paste(covariates_dropped, collapse = ", ")`; age and BMI enter linearly) and significance threshold (`r alpha`) are
+the same as for the taxa.
 
 **DESeq2.** PICRUSt2 predictions are not integers, whereas DESeq2 needs counts. As in the original analysis, the tables
 were truncated to integers by DESeq2. The model was `~ covariates + group` with `poscounts` size factors, Wald test, parametric fit,
@@ -26,7 +29,7 @@ explicit contrasts against the reference and `cooksCutoff = FALSE`; p-values wer
 
 **MaAsLin2.** The same grid of runs as for taxa: model (`r paste(maaslin2_models, collapse = ", ")`), normalization
 (`r paste(maaslin2_norms, collapse = ", ")`) and transform (`r paste(maaslin2_transforms, collapse = ", ")`), i.e.
-`r length(unlist(sm$params$maaslin2_runs))` runs per dataset and design, with `min_prevalence = 0`,
+`r length(unlist(sm$params$maaslin2_runs))` runs per design, with `min_prevalence = 0`,
 `standardize = FALSE` and q < `r alpha`. A feature is confirmed when it is significant in DESeq2 and in a MaAsLin2
 run for the same contrast with the same sign of effect.
 
@@ -37,18 +40,18 @@ Tables show features confirmed by both methods (up to `r top_n` per contrast). D
 
 ```{r}
 #| label: fig-fda-volcano-panels
-#| fig-cap: !expr sprintf("Predicted-function differential abundance. Columns show Low vs Normal (A, D), High vs Normal (B, E), and Abnormal vs Normal LBP (C, F); rows show KOs (A–C) and KEGG pathways (D–F). The axes show log2 fold change and −log10 adjusted p-value. Labels identify up to ten significant features with the lowest padj per panel (padj < %s); dashed lines mark padj = %s and |log2FC| = %s.", alpha, alpha, lfc_threshold)
+#| fig-cap: !expr sprintf("KEGG pathway differential abundance. Panels show Low vs Normal (A) and High vs Normal (B) in the tertile design, and above vs below median LBP in the median split (C). The axes show log2 fold change and −log10 adjusted p-value. Labels identify up to ten significant features with the lowest padj per panel (padj < %s); dashed lines mark padj = %s and |log2FC| = %s.", alpha, alpha, lfc_threshold)
 #| fig-width: 8
-#| fig-height: 7
+#| fig-height: !expr da_volcano_panel_height(1)
 #| out-width: 100%
-da_volcano_panels(c("ko", "kegg"), c("KO", "KEGG pathway"), prefix = "functional_da")
+da_volcano_panels("kegg", "KEGG pathway", prefix = "functional_da")
 ```
 
 ## KEGG pathways
 
 ```{r}
 #| label: fig-fda-kegg-dotchart-panels
-#| fig-cap: !expr sprintf("Log2 fold change of the most significant KEGG pathways (padj < %s, at most %s per contrast). Panels show Low vs Normal (A), High vs Normal (B), and Abnormal vs Normal LBP (C). An empty panel indicates that no features met the significance threshold.", alpha, top_n)
+#| fig-cap: !expr sprintf("Log2 fold change of the most significant KEGG pathways (padj < %s, at most %s per contrast). Panels show Low vs Normal (A) and High vs Normal (B) in the tertile design, and above vs below median LBP in the median split (C). An empty panel indicates that no features met the significance threshold.", alpha, top_n)
 #| fig-width: 8
 #| fig-height: !expr da_dotchart_panel_height("kegg", vertical = TRUE)
 #| out-width: 100%
@@ -64,14 +67,16 @@ da_dotchart_panels("kegg", prefix = "functional_da", vertical = TRUE)
 da_maaslin2_tables("kegg", "tertile")
 ```
 
-### Binary design
+### Median split
 
 ```{r}
-#| label: fda-kegg-binary-maaslin2
+#| label: fda-kegg-binary-median-maaslin2
 #| results: asis
-da_maaslin2_tables("kegg", "binary")
+da_maaslin2_tables("kegg", "binary_median")
 ```
 
 No KEGG pathway was significantly differentially abundant in DESeq2 or confirmed jointly by DESeq2 and MaAsLin2
 between the investigated LBP groups at the specified FDR threshold. Some MaAsLin2 models identified associations
 in the binary comparison, but these were not supported by DESeq2.
+
+{{< include _05b_kegg_lbp_continuous.qmd >}}

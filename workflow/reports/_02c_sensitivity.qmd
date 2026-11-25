@@ -1,0 +1,132 @@
+## Sensitivity analysis: rarefaction and Bray–Curtis distance
+
+To check that the beta diversity results do not depend on the variance-stabilising transformation, the analyses
+were repeated with a different normalisation and distance. Each count table (core ASVs, and the genus-level dataset
+rarefied on its own genus counts) was rarefied without replacement to the smallest library size
+(`phyloseq::rarefy_even_depth`, seed `r seed`), and Bray–Curtis dissimilarities were computed on the rarefied
+counts. The dendrogram, PCoA, dispersion test and PERMANOVA were done as above (Ward.D2 linkage on Bray–Curtis
+distances; the composition bars use the rarefied counts, 15 genera named).
+
+```{r}
+#| label: tax-rarefy
+#| message: false
+rare <- list(asv = rarefied_bray(ps$asv, seed), genus = rarefied_bray(ps$genus, seed))
+```
+
+### ASV level
+
+```{r}
+#| label: fig-tax-rare-dendrogram-asv
+#| fig-cap: !expr paste0("Ward.D2 dendrogram of samples (Bray–Curtis dissimilarity, rarefied core ASVs) with ", tax_strip_text, " strips and genus composition (top 15 genera).")
+#| fig-width: 12
+#| fig-height: 9
+rare_dendrogram_asv <- function() {
+  plot_dendrogram(
+    rare$asv$dist, rare$asv$ps,
+    !!!tax_strips(),
+    taxa_rank = "genus", n_taxa = 15, dist_label = "Bray-Curtis dist."
+  )
+}
+rare_dendrogram_asv()
+save_figure(rare_dendrogram_asv, "taxonomy_rarefied_dendrogram_asv", fig_dir, width = 12, height = 9)
+```
+
+::: {#fig-tax-rare-pcoa-asv layout-ncol=2}
+
+```{r}
+#| label: fig-tax-rare-pcoa-asv-tertile
+#| fig-cap: !expr design_labels[["tertile"]]
+#| fig-width: 7
+#| fig-height: 7
+res_rare_asv_tertile <- plot_pcoa(
+  rare$asv$ps, rare$asv$dist, !!rlang::sym(designs[["tertile"]]),
+  legend_title = design_labels[["tertile"]]
+)
+save_figure(res_rare_asv_tertile$plot, "taxonomy_rarefied_pcoa_asv_tertile", fig_dir, width = 7, height = 7)
+```
+
+```{r}
+#| label: fig-tax-rare-pcoa-asv-median
+#| fig-cap: !expr design_labels[["binary_median"]]
+#| fig-width: 7
+#| fig-height: 7
+res_rare_asv_median <- plot_pcoa(
+  rare$asv$ps, rare$asv$dist, !!rlang::sym(designs[["binary_median"]]),
+  legend_title = design_labels[["binary_median"]]
+)
+save_figure(res_rare_asv_median$plot, "taxonomy_rarefied_pcoa_asv_median", fig_dir, width = 7, height = 7)
+```
+
+PCoA of Bray–Curtis dissimilarities, rarefied core ASVs.
+
+:::
+
+```{r}
+#| label: tax-rare-outliers-asv
+report_outliers(res_rare_asv_tertile$pcoa)
+```
+
+```{r}
+#| label: tax-beta-results-rare-asv
+#| results: asis
+beta_results(rare$asv$dist, rare$asv$ps, interpret = FALSE)
+```
+
+### Genus level
+
+```{r}
+#| label: fig-tax-rare-dendrogram-genus
+#| fig-cap: !expr paste0("Ward.D2 dendrogram of samples (Bray–Curtis dissimilarity, rarefied genus-level counts) with ", tax_strip_text, " strips and genus composition (top 15 genera).")
+#| fig-width: 12
+#| fig-height: 9
+rare_dendrogram_genus <- function() {
+  plot_dendrogram(
+    rare$genus$dist, rare$genus$ps,
+    !!!tax_strips(),
+    taxa_rank = "genus", n_taxa = 15, dist_label = "Bray-Curtis dist."
+  )
+}
+rare_dendrogram_genus()
+save_figure(rare_dendrogram_genus, "taxonomy_rarefied_dendrogram_genus", fig_dir, width = 12, height = 9)
+```
+
+::: {#fig-tax-rare-pcoa-genus layout-ncol=2}
+
+```{r}
+#| label: fig-tax-rare-pcoa-genus-tertile
+#| fig-cap: !expr design_labels[["tertile"]]
+#| fig-width: 7
+#| fig-height: 7
+res_rare_genus_tertile <- plot_pcoa(
+  rare$genus$ps, rare$genus$dist, !!rlang::sym(designs[["tertile"]]),
+  legend_title = design_labels[["tertile"]]
+)
+save_figure(res_rare_genus_tertile$plot, "taxonomy_rarefied_pcoa_genus_tertile", fig_dir, width = 7, height = 7)
+```
+
+```{r}
+#| label: fig-tax-rare-pcoa-genus-median
+#| fig-cap: !expr design_labels[["binary_median"]]
+#| fig-width: 7
+#| fig-height: 7
+res_rare_genus_median <- plot_pcoa(
+  rare$genus$ps, rare$genus$dist, !!rlang::sym(designs[["binary_median"]]),
+  legend_title = design_labels[["binary_median"]]
+)
+save_figure(res_rare_genus_median$plot, "taxonomy_rarefied_pcoa_genus_median", fig_dir, width = 7, height = 7)
+```
+
+PCoA of Bray–Curtis dissimilarities, rarefied genus-level counts.
+
+:::
+
+```{r}
+#| label: tax-rare-outliers-genus
+report_outliers(res_rare_genus_tertile$pcoa)
+```
+
+```{r}
+#| label: tax-beta-results-rare-genus
+#| results: asis
+beta_results(rare$genus$dist, rare$genus$ps, interpret = FALSE)
+```
