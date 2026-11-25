@@ -6,11 +6,11 @@ association_empty_plot <- function(title) {
     ggplot2::theme_void()
 }
 
-association_network <- function(edges, nodes) {
+association_network <- function(edges, nodes, feature_type = "Genus") {
   if (!nrow(edges)) {
-    return(association_empty_plot("Genus–marker associations"))
+    return(association_empty_plot(paste0(feature_type, "–marker associations")))
   }
-  genus <- nodes[nodes$type == "Genus" & nodes$degree > 0, ]
+  genus <- nodes[nodes$type == feature_type & nodes$degree > 0, ]
   marker <- nodes[nodes$type == "Marker" & nodes$degree > 0, ]
   genus <- genus[order(genus$label), ]
   marker <- marker[order(marker$label), ]
@@ -35,17 +35,17 @@ association_network <- function(edges, nodes) {
     ggplot2::scale_colour_manual(values = c(Negative = "#2166ac", Positive = "#b2182b")) +
     ggplot2::scale_linewidth_continuous(range = c(0.3, 1.8), name = "|DESeq2 beta| / SD") +
     ggplot2::scale_x_continuous(limits = c(-0.65, 1.65)) +
-    ggplot2::labs(title = "Genus–marker associations", colour = "Direction", shape = NULL) +
+    ggplot2::labs(title = paste0(feature_type, "–marker associations"), colour = "Direction", shape = NULL) +
     ggplot2::theme_void() +
     ggplot2::theme(legend.position = "bottom")
 }
 
-association_heatmap <- function(pairs, edges) {
+association_heatmap <- function(pairs, edges, feature_type = "Genus") {
   if (!nrow(edges)) {
     return(association_empty_plot("DESeq2 effects across markers"))
   }
   shown <- pairs[pairs$feature %in% edges$feature, ]
-  shown$feature <- factor(shown$feature, levels = rev(sort(unique(shown$feature))))
+  shown$feature <- factor(shown$feature_label, levels = rev(sort(unique(shown$feature_label))))
   shown$marker_label <- factor(shown$marker_label, levels = unique(pairs$marker_label))
   ggplot2::ggplot(shown, ggplot2::aes(marker_label, feature, fill = log2FoldChange)) +
     ggplot2::geom_tile() +
@@ -53,7 +53,7 @@ association_heatmap <- function(pairs, edges) {
     ggplot2::scale_fill_gradient2(low = "#2166ac", mid = "white", high = "#b2182b", midpoint = 0, na.value = "grey85") +
     ggplot2::labs(
       title = "DESeq2 effects across markers",
-      subtitle = "Genera with at least one confirmed edge; dots mark consensus",
+      subtitle = paste0(feature_type, " features with at least one confirmed edge; dots mark consensus"),
       x = NULL,
       y = NULL,
       fill = "log2 fold change / SD"

@@ -24,6 +24,7 @@ Everything a user of this workflow is expected to edit lives here.
 | `analysis.permutations` | PERMANOVA permutations. |
 | `analysis.da_datasets` | Datasets tested for differential abundance (`asv`, `genus`, `ko`, `kegg`). |
 | `analysis.maaslin2_grid` | MaAsLin2 runs: every model x normalization x transform combination of each entry. |
+| `analysis.associations.datasets` | Feature tables tested against the markers: dataset (`genus`, `kegg`, ...) mapped to a list of marker ids or `all`. Results go to `results/associations/<dataset>/`; PICRUSt2 (non-integer) abundances are truncated to integers for DESeq2, MaAsLin2 gets them as is. HAllA stays genus-only. |
 | `analysis.associations.markers` | Explicit continuous predictor columns with English `label` and `transform` (`NONE` or natural `LOG`); all predictors are standardized to one SD after sample selection. |
 | `analysis.associations.covariates` | Covariates for continuous associations; the predictor itself and constant covariates are omitted. `Host_age` is used instead of its integer counterpart `personage2357`. |
 | `analysis.associations.categorical_covariates` | Covariates treated as factors; the others must be numeric and are centered/scaled. |
@@ -41,10 +42,10 @@ Everything a user of this workflow is expected to edit lives here.
 Execution settings (cores, memory, conda, cluster executor) are **not**
 configured here — see `workflow/profiles/`.
 
-## Continuous genus associations
+## Continuous associations
 
 `pixi run workflow ContinuousAssociations` computes the configured laboratory and anthropometric
-associations and exports results under `results/associations/genus/`.
+associations and exports results under `results/associations/<dataset>/` for every dataset in `analysis.associations.datasets`.
 The same results and figures are also required by the main report.
 Use a dry run before executing explicit workflow targets.
 

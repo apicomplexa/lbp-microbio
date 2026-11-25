@@ -85,6 +85,10 @@ analysis:
     covariates: [d_sex, Host_age, hcd_bmi, batch]
     categorical_covariates: [d_sex, batch]
     exclude_maaslin2_runs: [LM_CLR_LOG] # LOG is undefined for negative CLR values
+    # Datasets tested against the markers below; "all" = every marker
+    datasets:
+      genus: all
+      kegg: [lpb]
     # Continuous predictors are scaled to one SD; no automatic log transformation.
     markers:
       lpb: {label: LBP, transform: LOG}

@@ -16,6 +16,10 @@ def report_inputs(wildcards):
         "association_counts": "<results>/associations/genus/test_counts.tsv",
         "association_network": "<results>/associations/genus/network.png",
         "association_heatmap": "<results>/associations/genus/heatmap.png",
+        "association_kegg_pairs": "<results>/associations/kegg/all_pairs.tsv",
+        "association_kegg_models": "<results>/associations/kegg/models.tsv",
+        "association_kegg_counts": "<results>/associations/kegg/test_counts.tsv",
+        "association_kegg_deseq2": "<results>/associations/kegg/deseq2.tsv",
     }
     files |= {f"ps_{dataset}": f"<temp>/ps/ps_{dataset}.rds" for dataset in DATASETS}
     files |= {f"vst_{dataset}": f"<temp>/beta/vst_{dataset}.rds" for dataset in DATASETS}

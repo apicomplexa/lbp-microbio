@@ -11,8 +11,13 @@ model <- bundle$models[[marker]]
 if (is.null(model)) {
   stop("Marker absent from prepared models: ", marker)
 }
+# Non-integer abundances (PICRUSt2 predictions) are truncated to integers, as in the categorical DA (phyloseq_to_deseq2).
+count_data <- t(model$counts)
+if (any(count_data != round(count_data))) {
+  storage.mode(count_data) <- "integer"
+}
 dds <- DESeqDataSetFromMatrix(
-  countData = t(model$counts),
+  countData = count_data,
   colData = model$metadata,
   design = reformulate(c(model$covariates, "marker_z"))
 )

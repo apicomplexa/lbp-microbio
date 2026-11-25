@@ -193,6 +193,17 @@ properties:
             type: array
             uniqueItems: true
             items: {type: string}
+          datasets:
+            type: object
+            minProperties: 1
+            description: Feature table (dataset name) -> marker ids tested on it, or "all"
+            additionalProperties:
+              oneOf:
+                - {const: all}
+                - type: array
+                  minItems: 1
+                  uniqueItems: true
+                  items: {type: string}
           markers:
             type: object
             minProperties: 1
@@ -212,7 +223,7 @@ properties:
               metric: {type: string, enum: [spearman]}
               fnr_threshold: {type: number, minimum: 0, exclusiveMaximum: 1}
             required: [metric, fnr_threshold]
-        required: [covariates, categorical_covariates, exclude_maaslin2_runs, markers, halla]
+        required: [covariates, categorical_covariates, exclude_maaslin2_runs, datasets, markers, halla]
     required:
       - core
       - designs
@@ -223,6 +234,7 @@ properties:
       - permutations
       - top_n
       - da_datasets
+      - dmm
       - maaslin2_grid
 required:
   - samples
@@ -231,4 +243,3 @@ required:
   - rand_seed
   - pathvars
   - trimming
-      - dmm

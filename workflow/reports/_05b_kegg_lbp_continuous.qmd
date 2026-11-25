@@ -1,0 +1,105 @@
+## KEGG pathways and continuous LBP
+
+```{r}
+#| label: kegg-lbp-setup
+#| include: false
+kegg_lbp_marker <- "lpb"
+kegg_lbp_label <- sm$params$association_markers[[kegg_lbp_marker]]$label
+kegg_lbp_models <- read.delim(sm$input$association_kegg_models, check.names = FALSE)
+kegg_lbp_models <- kegg_lbp_models[kegg_lbp_models$marker == kegg_lbp_marker, ]
+kegg_lbp_counts <- read.delim(sm$input$association_kegg_counts, check.names = FALSE)
+kegg_lbp_pairs <- read.delim(sm$input$association_kegg_pairs, check.names = FALSE, colClasses = c(feature = "character"))
+kegg_lbp_pairs <- kegg_lbp_pairs[kegg_lbp_pairs$marker == kegg_lbp_marker, ]
+kegg_lbp_consensus <- kegg_lbp_pairs[kegg_lbp_pairs$confirmed, ]
+kegg_lbp_consensus <- kegg_lbp_consensus[order(kegg_lbp_consensus$padj), ]
+kegg_lbp_shown <- if (nrow(kegg_lbp_consensus)) {
+  kegg_lbp_consensus
+} else {
+  head(kegg_lbp_pairs[order(kegg_lbp_pairs$padj), ], top_n)
+}
+kegg_lbp_shown <- head(kegg_lbp_shown, top_n)
+kegg_lbp_transform <- sm$params$association_markers[[kegg_lbp_marker]]$transform
+```
+
+Serum `r kegg_lbp_label` was also tested as a continuous predictor of predicted KEGG pathway abundance, with the same
+approach as the genus-level associations (@sec-continuous-associations) applied to the pathway table of this chapter.
+`r if (identical(kegg_lbp_transform, "LOG")) "The predictor was natural-log transformed and then" else "The predictor was"`
+scaled to unit sample standard deviation, so coefficients refer to one SD of the
+`r if (identical(kegg_lbp_transform, "LOG")) "log " else ""`value.
+The covariates were `r paste(sm$params$association_covariates, collapse = ", ")`; single-level covariates were dropped,
+the remaining continuous covariates were centered and scaled, and samples with missing predictor or covariate values
+were excluded. The covariates retained in the model are listed in @tbl-kegg-lbp-models.
+
+DESeq2 was fitted with `poscounts` size factors, parametric dispersion fitting and a Wald test of the standardized
+predictor coefficient. As PICRUSt2 predictions are not integers, the abundances were truncated to integers for DESeq2,
+as in the categorical analysis above; MaAsLin2 received the predicted abundances unchanged. MaAsLin2 was run with
+`r paste(sm$params$association_runs, collapse = ", ")`. Benjamini–Hochberg correction was applied across all tested pathways,
+separately for DESeq2 and for each MaAsLin2 method, and a pathway was considered a consensus association when its DESeq2
+adjusted p-value was below `r alpha` and at least one MaAsLin2 method had an adjusted p-value below `r alpha` with a
+matching, nonzero effect sign.
+
+```{r}
+#| label: tbl-kegg-lbp-models
+#| tbl-cap: "Model for KEGG pathways and continuous LBP: samples, pathways and effective covariates."
+kable(kegg_lbp_models[, c("label", "n_samples", "n_features", "covariates", "dropped_covariates")])
+```
+
+```{r}
+#| label: tbl-kegg-lbp-tests
+#| tbl-cap: "Tested KEGG pathways and pathways with a global adjusted p-value below the threshold, by method."
+kable(kegg_lbp_counts)
+```
+
+```{r}
+#| label: kegg-lbp-result-text
+#| results: asis
+if (nrow(kegg_lbp_consensus)) {
+  cat(sprintf(
+    "%d KEGG pathway%s met the consensus criterion (@fig-kegg-lbp-dotchart, @tbl-kegg-lbp-consensus).\n",
+    nrow(kegg_lbp_consensus), if (nrow(kegg_lbp_consensus) == 1) "" else "s"
+  ))
+} else {
+  cat(sprintf(
+    "No KEGG pathway met the consensus criterion. @fig-kegg-lbp-dotchart shows the %d pathways with the lowest DESeq2 adjusted p-value for descriptive purposes only; the lowest global adjusted p-value was %s.\n",
+    nrow(kegg_lbp_shown), format_stat(min(kegg_lbp_pairs$q_global, na.rm = TRUE))
+  ))
+}
+```
+
+```{r}
+#| label: fig-kegg-lbp-dotchart
+#| fig-cap: !expr sprintf("DESeq2 log2 fold change of KEGG pathways per one-SD increase in %s, coloured by KEGG subcategory. %s", kegg_lbp_label, if (nrow(kegg_lbp_consensus)) sprintf("Consensus pathways (at most %s shown).", top_n) else sprintf("No pathway met the consensus criterion; the %s pathways with the lowest DESeq2 adjusted p-value are shown.", top_n))
+#| fig-width: 8
+#| fig-height: !expr max(3, 0.35 * min(nrow(kegg_lbp_shown), top_n) + 4)
+if (nrow(kegg_lbp_shown)) {
+  p <- plot_da_dotchart(
+    kegg_lbp_shown,
+    effect = "log2FoldChange",
+    label = "feature_label",
+    group = "Subcategory",
+    legend_title = "KEGG subcategory"
+  )
+  plot <- p$plot +
+    labs(x = "KEGG pathway", y = "DESeq2 log2 fold change per SD") +
+    theme(legend.position = "bottom") +
+    guides(color = guide_legend(ncol = 1, title.position = "top"))
+  save_figure(plot, "kegg_lbp_continuous_dotchart", fig_dir, 8, max(3, 0.35 * nrow(kegg_lbp_shown) + 4))
+}
+```
+
+```{r}
+#| label: tbl-kegg-lbp-consensus
+#| tbl-cap: "KEGG pathways meeting the consensus criterion for continuous LBP. The coefficient is the DESeq2 log2 fold change per one-SD increase; the last column counts agreeing MaAsLin2 methods."
+if (nrow(kegg_lbp_consensus)) {
+  kable_p(
+    data.frame(
+      Pathway = kegg_lbp_consensus$feature_label,
+      Subcategory = kegg_lbp_consensus$Subcategory,
+      `DESeq2 coefficient` = kegg_lbp_consensus$log2FoldChange,
+      padj = kegg_lbp_consensus$q_global,
+      `Agreeing MaAsLin2 methods` = kegg_lbp_consensus$n_maaslin2_agree,
+      check.names = FALSE
+    )
+  )
+}
+```

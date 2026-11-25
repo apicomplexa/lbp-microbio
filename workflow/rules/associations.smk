@@ -1,4 +1,5 @@
-# Continuous genus associations; the exploratory HAllA target is run separately.
+# Continuous associations of feature tables (genus, KEGG pathways, ...) with markers; the exploratory HAllA target
+# is genus-only and is run separately.
 ASSOCIATIONS = config["analysis"]["associations"]
 ASSOCIATION_MARKERS = list(ASSOCIATIONS["markers"])
 unknown_runs = set(ASSOCIATIONS["exclude_maaslin2_runs"]) - MAASLIN2_RUNS.keys()
@@ -9,23 +10,43 @@ ASSOCIATION_RUNS = {
 }
 if not ASSOCIATION_RUNS:
     raise ValueError("At least one MaAsLin2 run is required for continuous associations")
+# dataset -> marker ids tested on it ("all" = every marker)
+ASSOCIATION_DATASET_MARKERS = {
+    dataset: ASSOCIATION_MARKERS if markers == "all" else list(markers)
+    for dataset, markers in ASSOCIATIONS["datasets"].items()
+}
+for dataset, markers in ASSOCIATION_DATASET_MARKERS.items():
+    if dataset not in DATASETS:
+        raise ValueError(f"Unknown association dataset: {dataset}")
+    if set(markers) - set(ASSOCIATION_MARKERS):
+        raise ValueError(
+            f"Unknown markers for association dataset {dataset}: {sorted(set(markers) - set(ASSOCIATION_MARKERS))}"
+        )
+ASSOCIATION_DATASETS = list(ASSOCIATION_DATASET_MARKERS)
+# Feature noun used in plots/nodes and the annotation column holding readable feature names (None = feature id)
+ASSOCIATION_FEATURES = {"genus": ("Genus", None), "kegg": ("Pathway", "Pathway")}
+# Datasets whose abundances are real integer counts; the others (PICRUSt2 predictions) are truncated for DESeq2
+ASSOCIATION_INTEGER_DATASETS = ["asv", "genus"]
 
 
 rule PrepareAssociations:
     input:
-        ps="<temp>/ps/ps_genus.rds",
+        ps="<temp>/ps/ps_{dataset}.rds",
         helpers="workflow/scripts/association_utils.R",
     output:
-        bundle="<temp>/associations/genus/prepared.rds",
-        samples="<results>/associations/genus/samples.tsv",
-        models="<results>/associations/genus/models.tsv",
-        scaling="<results>/associations/genus/scaling.tsv",
+        bundle="<temp>/associations/{dataset}/prepared.rds",
+        samples="<results>/associations/{dataset}/samples.tsv",
+        models="<results>/associations/{dataset}/models.tsv",
+        scaling="<results>/associations/{dataset}/scaling.tsv",
+    wildcard_constraints:
+        dataset="|".join(ASSOCIATION_DATASETS),
     conda:
         "../envs/prep-ps.yaml"
     resources:
         mem_mb=1500,
     params:
-        markers=ASSOCIATIONS["markers"],
+        markers=lambda wc: {m: ASSOCIATIONS["markers"][m] for m in ASSOCIATION_DATASET_MARKERS[wc.dataset]},
+        integer_counts=lambda wc: wc.dataset in ASSOCIATION_INTEGER_DATASETS,
         covariates=ASSOCIATIONS["covariates"],
         categorical_covariates=ASSOCIATIONS["categorical_covariates"],
     script:
@@ -37,11 +58,12 @@ rule AssociationDESeq2:
         bundle=rules.PrepareAssociations.output.bundle,
         helpers="workflow/scripts/association_utils.R",
     output:
-        rds="<temp>/associations/genus/deseq2/{marker}.rds",
-        tsv="<temp>/associations/genus/deseq2/{marker}.tsv",
+        rds="<temp>/associations/{dataset}/deseq2/{marker}.rds",
+        tsv="<temp>/associations/{dataset}/deseq2/{marker}.tsv",
     log:
-        "<logs>/associations/deseq2/{marker}.log",
+        "<logs>/associations/{dataset}/deseq2/{marker}.log",
     wildcard_constraints:
+        dataset="|".join(ASSOCIATION_DATASETS),
         marker="|".join(ASSOCIATION_MARKERS),
     conda:
         "../envs/da-deseq2.yaml"
@@ -59,10 +81,11 @@ rule AssociationMaaslin2:
         bundle=rules.PrepareAssociations.output.bundle,
         helpers="workflow/scripts/association_utils.R",
     output:
-        tsv="<temp>/associations/genus/maaslin2/{marker}/{run}/results.tsv",
+        tsv="<temp>/associations/{dataset}/maaslin2/{marker}/{run}/results.tsv",
     log:
-        "<logs>/associations/maaslin2/{marker}/{run}.log",
+        "<logs>/associations/{dataset}/maaslin2/{marker}/{run}.log",
     wildcard_constraints:
+        dataset="|".join(ASSOCIATION_DATASETS),
         marker="|".join(ASSOCIATION_MARKERS),
         run="|".join(ASSOCIATION_RUNS),
     conda:
@@ -84,27 +107,36 @@ rule AssociationMaaslin2:
 rule AssociationSummary:
     input:
         bundle=rules.PrepareAssociations.output.bundle,
-        deseq2=expand("<temp>/associations/genus/deseq2/{marker}.tsv", marker=ASSOCIATION_MARKERS),
-        maaslin2=expand(
-            "<temp>/associations/genus/maaslin2/{marker}/{run}/results.tsv",
-            marker=ASSOCIATION_MARKERS,
+        deseq2=lambda wc: expand(
+            "<temp>/associations/{dataset}/deseq2/{marker}.tsv",
+            dataset=wc.dataset,
+            marker=ASSOCIATION_DATASET_MARKERS[wc.dataset],
+        ),
+        maaslin2=lambda wc: expand(
+            "<temp>/associations/{dataset}/maaslin2/{marker}/{run}/results.tsv",
+            dataset=wc.dataset,
+            marker=ASSOCIATION_DATASET_MARKERS[wc.dataset],
             run=ASSOCIATION_RUNS,
         ),
         helpers="workflow/scripts/association_summary_utils.R",
     output:
-        deseq2="<results>/associations/genus/deseq2.tsv",
-        maaslin2="<results>/associations/genus/maaslin2.tsv",
-        pairs="<results>/associations/genus/all_pairs.tsv",
-        edges="<results>/associations/genus/edges.tsv",
-        nodes="<results>/associations/genus/nodes.tsv",
-        counts="<results>/associations/genus/test_counts.tsv",
+        deseq2="<results>/associations/{dataset}/deseq2.tsv",
+        maaslin2="<results>/associations/{dataset}/maaslin2.tsv",
+        pairs="<results>/associations/{dataset}/all_pairs.tsv",
+        edges="<results>/associations/{dataset}/edges.tsv",
+        nodes="<results>/associations/{dataset}/nodes.tsv",
+        counts="<results>/associations/{dataset}/test_counts.tsv",
+    wildcard_constraints:
+        dataset="|".join(ASSOCIATION_DATASETS),
     conda:
         "../envs/prep-ps.yaml"
     resources:
         mem_mb=1500,
     params:
         runs=list(ASSOCIATION_RUNS),
-        markers=ASSOCIATION_MARKERS,
+        markers=lambda wc: ASSOCIATION_DATASET_MARKERS[wc.dataset],
+        feature_type=lambda wc: ASSOCIATION_FEATURES.get(wc.dataset, (wc.dataset, None))[0],
+        label_column=lambda wc: ASSOCIATION_FEATURES.get(wc.dataset, (wc.dataset, None))[1],
         alpha=config["analysis"]["alpha"],
     script:
         "../scripts/association_summary.R"
@@ -117,28 +149,37 @@ rule AssociationPlots:
         nodes=rules.AssociationSummary.output.nodes,
         helpers=["workflow/scripts/plots/associations.R", "workflow/scripts/plots/save_figure.R"],
     output:
-        network_png="<results>/associations/genus/network.png",
-        network_pdf="<results>/associations/genus/network.pdf",
-        heatmap_png="<results>/associations/genus/heatmap.png",
-        heatmap_pdf="<results>/associations/genus/heatmap.pdf",
+        network_png="<results>/associations/{dataset}/network.png",
+        network_pdf="<results>/associations/{dataset}/network.pdf",
+        heatmap_png="<results>/associations/{dataset}/heatmap.png",
+        heatmap_pdf="<results>/associations/{dataset}/heatmap.pdf",
+    wildcard_constraints:
+        dataset="|".join(ASSOCIATION_DATASETS),
     conda:
         "../envs/report.yaml"
     resources:
         mem_mb=1500,
+    params:
+        feature_type=lambda wc: ASSOCIATION_FEATURES.get(wc.dataset, (wc.dataset, None))[0],
     script:
         "../scripts/association_plots.R"
 
 
 rule ContinuousAssociations:
     input:
-        rules.PrepareAssociations.output,
-        rules.AssociationSummary.output,
-        rules.AssociationPlots.output,
+        expand(
+            [
+                *rules.PrepareAssociations.output,
+                *rules.AssociationSummary.output,
+                *rules.AssociationPlots.output,
+            ],
+            dataset=ASSOCIATION_DATASETS,
+        ),
 
 
 rule PrepareHalla:
     input:
-        bundle=rules.PrepareAssociations.output.bundle,
+        bundle="<temp>/associations/genus/prepared.rds",
         helpers="workflow/scripts/association_utils.R",
     output:
         genera="<results>/associations/genus/halla_input/genera.tsv",

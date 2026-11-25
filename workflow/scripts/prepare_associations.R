@@ -28,8 +28,12 @@ for (variable in intersect(required, categorical)) {
   values[is.na(values) | values == "" | toupper(values) %in% c("NA", "NAN")] <- NA_character_
   meta[[variable]] <- factor(values)
 }
-if (any(!is.finite(counts)) || any(counts < 0) || any(counts != round(counts))) {
-  stop("Association methods require finite, nonnegative integer counts")
+# Real count tables must be integers; predicted abundances (PICRUSt2) are non-integer and DESeq2 truncates them.
+if (any(!is.finite(counts)) || any(counts < 0)) {
+  stop("Association methods require finite, nonnegative abundances")
+}
+if (isTRUE(snakemake@params$integer_counts) && any(counts != round(counts))) {
+  stop("Association methods require integer counts for this dataset")
 }
 annotation <- as.data.frame(as(tax_table(ps), "matrix"), stringsAsFactors = FALSE)
 models <- sample_rows <- model_rows <- scale_rows <- list()
