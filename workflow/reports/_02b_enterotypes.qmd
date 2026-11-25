@@ -1,5 +1,73 @@
 # Identification of native gut microbiota enterotypes
 
+```{r}
+#| label: dmm-setup
+#| include: false
+dmm <- readRDS(sm$input$dmm)
+dmm_vst <- readRDS(sm$input$dmm_vst)
+dmm_vst$ps_vst <- relabel_ps(dmm_vst$ps_vst)
+
+# Designs shown here, ordered by the number of DMM components (= number of levels of the design variable)
+dmm_k <- vapply(names(design_labels), \(d) nlevels(factor(meta[[designs[[d]]]])), integer(1))
+dmm_k <- dmm_k[order(dmm_k)]
+stopifnot(!anyDuplicated(dmm_k), all(dmm_k >= 2), all(dmm_k <= max(dmm$scores$k)))
+dmm_col <- function(d) paste0("dmm_k", dmm_k[[d]])
+dmm_design <- setNames(names(dmm_k), dmm_k) # k -> design
+
+# Assignments with display names of the median-split levels
+dmm_assign <- relabel_levels(dmm$assignments)
+for (d in names(dmm_k)) {
+  stopifnot(!anyNA(dmm_assign[[dmm_col(d)]]), !anyNA(dmm_assign[[designs[[d]]]]))
+}
+
+# DMM cluster of every k in the sample data of the VST object
+dmm_meta <- data.frame(sample_data(dmm_vst$ps_vst), check.names = FALSE)
+for (d in names(dmm_k)) {
+  column <- dmm_col(d)
+  dmm_meta[[column]] <- dmm_assign[[column]][match(rownames(dmm_meta), dmm_assign$sample_id)]
+  stopifnot(!anyNA(dmm_meta[[column]]))
+}
+sample_data(dmm_vst$ps_vst) <- sample_data(dmm_meta)
+dmm_best_k <- dmm$scores$k[which.min(dmm$scores$Laplace)]
+
+# Association between the DMM partition and one design: chi-squared (Monte Carlo), Fisher, multinomial LR
+dmm_association <- function(d) {
+  group <- designs[[d]]
+  cluster_col <- dmm_col(d)
+  dat <- data.frame(cluster = dmm_assign[[cluster_col]], dmm_assign[, c(group, covariates_used), drop = FALSE], check.names = FALSE)
+  stopifnot(!anyNA(dat))
+  tab <- table(dat[[group]], dat$cluster)
+  set.seed(seed)
+  chi <- chisq.test(tab, simulate.p.value = TRUE, B = sm$params$dmm_chi_replicates)
+  fisher_simulated <- FALSE
+  fisher <- tryCatch(fisher.test(tab), error = \(e) {
+    fisher_simulated <<- TRUE
+    set.seed(seed)
+    fisher.test(tab, simulate.p.value = TRUE, B = sm$params$dmm_chi_replicates)
+  })
+  model <- nnet::multinom(reformulate(c(group, covariates_used), response = "cluster"), data = dat, trace = FALSE)
+  if (model$convergence != 0) {
+    stop("Multinomial regression did not converge for design ", d)
+  }
+  lr <- car::Anova(model, type = "III")
+  data.frame(
+    design = d,
+    k = dmm_k[[d]],
+    test = c("Chi-squared (Monte Carlo)", if (fisher_simulated) "Fisher (simulated)" else "Fisher exact", "Multinomial LR"),
+    statistic = c(unname(chi$statistic), NA, lr[group, "LR Chisq"]),
+    df = c(NA, NA, lr[group, "Df"]),
+    pvalue = c(chi$p.value, fisher$p.value, lr[group, "Pr(>Chisq)"]),
+    fisher_simulated = fisher_simulated
+  )
+}
+dmm_tests <- do.call(rbind, lapply(names(dmm_k), dmm_association))
+dmm_fisher_text <- if (any(dmm_tests$fisher_simulated)) {
+  "Fisher's exact test (with a simulated p-value, because the exact test could not be computed)"
+} else {
+  "Fisher's exact test"
+}
+```
+
 ## Methods
 
 Native community types were identified independently of the host LBP phenotype using a
@@ -7,48 +75,33 @@ Native community types were identified independently of the host LBP phenotype u
 untransformed genus-level count table, restricted with `microbiome::core` to genera above the detection
 threshold of `r sm$params$core$detection` in more than `r 100 * sm$params$core$prevalence`% of samples.
 The genus table was derived from the core ASV dataset described above; unclassified taxa were retained.
-Models with 1–8 components were fitted using seed `r seed` and compared by their Laplace approximation
-scores (lower values indicate better model support). Two- and three-component solutions were examined
-as alternative community partitions; each sample was assigned to the component with the highest posterior
+Models with 1–`r max(dmm$scores$k)` components were fitted using seed `r seed` and compared by their Laplace approximation
+scores (lower values indicate better model support). For each LBP design, the number of components was set
+to the number of levels of the design variable: `r paste0(dmm_k, " components for the ", design_labels[names(dmm_k)], " (", dmm_k, " groups)", collapse = "; ")`.
+Each sample was assigned to the component with the highest posterior
 membership probability. Cluster numbers are model-specific labels, without an implied ordering or a
 one-to-one correspondence between solutions. Here, “enterotype” denotes a DMM-derived community cluster;
 temporal stability was not assessed.
 
 For visualisation, principal coordinates analysis (PCoA) used Euclidean distances between DESeq2
 variance-stabilised counts of the same retained genera. Point colour denotes the DMM cluster;
-point shape denotes the binary LBP group for the two-component model and the LBP tertile for the
+point shape denotes the `r design_labels[[dmm_design[["2"]]]]` for the two-component model and the `r design_labels[[dmm_design[["3"]]]]` for the
 three-component model. Ellipses, centroid connections and marginal boxplots are grouped by DMM cluster.
 These ordinations visualise the clusters and were not used to fit the DMM models.
 
-Associations between the two-component partition and binary LBP groups, and between the three-component
-partition and LBP tertiles, were tested using Pearson's chi-squared test with a Monte Carlo p-value
-(`r sm$params$dmm_chi_replicates` replicates), Fisher's exact test, and a sex-adjusted multinomial logistic
-regression (`nnet::multinom`). The LBP term in the regression was tested using a type III likelihood-ratio
+The association between each partition and the corresponding design (`r paste(design_labels[names(dmm_k)], collapse = " and ")`, respectively) was tested using Pearson's chi-squared test with a Monte Carlo p-value
+(`r sm$params$dmm_chi_replicates` replicates, seed `r seed`), `r dmm_fisher_text`, and a multinomial logistic
+regression of the cluster on the LBP group, adjusted for `r paste(covariates_used, collapse = ", ")` (`nnet::multinom`). The LBP term in the regression was tested using a type III likelihood-ratio
 test (`car::Anova`). The three tests provide complementary
 assessments of the same association. Reported p-values are unadjusted, with a significance threshold of
 `r alpha`.
 
-```{r}
-#| label: dmm-setup
-#| include: false
-dmm <- readRDS(sm$input$dmm)
-dmm_vst <- readRDS(sm$input$dmm_vst)
-dmm_meta <- data.frame(sample_data(dmm_vst$ps_vst))
-for (k in c(2L, 3L)) {
-  column <- paste0("dmm_k", k)
-  dmm_meta[[column]] <- dmm$assignments[[column]][match(rownames(dmm_meta), dmm$assignments$sample_id)]
-  stopifnot(!anyNA(dmm_meta[[column]]))
-}
-sample_data(dmm_vst$ps_vst) <- sample_data(dmm_meta)
-dmm_best_k <- dmm$scores$k[which.min(dmm$scores$Laplace)]
-```
-
 ## Results and interpretation
 
 The DMM analysis included `r nsamples(dmm$ps)` samples and `r ntaxa(dmm$ps)` retained genus-level
-features. The lowest Laplace approximation score among the eight fitted models was obtained for
+features. The lowest Laplace approximation score among the `r max(dmm$scores$k)` fitted models was obtained for
 **`r dmm_best_k` components**. The table reports all candidate models, so the relative support for the
-two- and three-component solutions can be assessed directly. These two solutions are presented as
+solutions with `r paste(dmm_k, collapse = " and ")` components can be assessed directly. These solutions are presented as
 alternative resolutions rather than assumed to be equally supported.
 
 ```{r}
@@ -62,27 +115,29 @@ kable(dmm$scores, digits = 2, row.names = FALSE)
 ::: {#fig-dmm-pcoa layout-ncol=2}
 
 ```{r}
-#| label: fig-dmm-pcoa-two
-#| fig-cap: "Two-component solution"
+#| label: fig-dmm-pcoa-low
+#| fig-cap: !expr 'sprintf("%s-component solution (%s)", dmm_k[[1]], design_labels[[names(dmm_k)[1]]])'
 #| fig-width: 8
 #| fig-height: 7
-p_dmm2 <- plot_pcoa(
-  dmm_vst$ps_vst, dmm_vst$euclidean_dist, dmm_k2, legend_title = "DMM cluster",
-  shape_condition = lbp_normal, shape_legend_title = "LBP group"
+d <- names(dmm_k)[1]
+p_dmm1 <- plot_pcoa(
+  dmm_vst$ps_vst, dmm_vst$euclidean_dist, !!rlang::sym(dmm_col(d)), legend_title = "DMM cluster",
+  shape_condition = !!rlang::sym(designs[[d]]), shape_legend_title = design_labels[[d]]
 )
-save_figure(p_dmm2$plot, "enterotypes_pcoa_k2", fig_dir, width = 8, height = 7)
+save_figure(p_dmm1$plot, paste0("enterotypes_pcoa_k", dmm_k[[d]]), fig_dir, width = 8, height = 7)
 ```
 
 ```{r}
-#| label: fig-dmm-pcoa-three
-#| fig-cap: "Three-component solution"
+#| label: fig-dmm-pcoa-high
+#| fig-cap: !expr 'sprintf("%s-component solution (%s)", dmm_k[[2]], design_labels[[names(dmm_k)[2]]])'
 #| fig-width: 8
 #| fig-height: 7
-p_dmm3 <- plot_pcoa(
-  dmm_vst$ps_vst, dmm_vst$euclidean_dist, dmm_k3, legend_title = "DMM cluster",
-  shape_condition = lbp_tertile, shape_legend_title = "LBP tertile"
+d <- names(dmm_k)[2]
+p_dmm2 <- plot_pcoa(
+  dmm_vst$ps_vst, dmm_vst$euclidean_dist, !!rlang::sym(dmm_col(d)), legend_title = "DMM cluster",
+  shape_condition = !!rlang::sym(designs[[d]]), shape_legend_title = design_labels[[d]]
 )
-save_figure(p_dmm3$plot, "enterotypes_pcoa_k3", fig_dir, width = 8, height = 7)
+save_figure(p_dmm2$plot, paste0("enterotypes_pcoa_k", dmm_k[[d]]), fig_dir, width = 8, height = 7)
 ```
 
 PCoA of VST Euclidean distances on retained genus counts. Colour denotes DMM cluster; shape denotes the corresponding LBP phenotype.
@@ -94,23 +149,23 @@ PCoA of VST Euclidean distances on retained genus counts. Colour denotes DMM clu
 ::: {#fig-dmm-genera layout-ncol=2}
 
 ```{r}
-#| label: fig-dmm-genera-two
-#| fig-cap: "Two-component solution"
+#| label: fig-dmm-genera-low
+#| fig-cap: !expr 'sprintf("%s-component solution", dmm_k[[1]])'
 #| fig-width: 10
 #| fig-height: 9
-p <- plot_dmm_genera(dmm$ps, dmm$assignments, "dmm_k2")
+p <- plot_dmm_genera(dmm$ps, dmm_assign, dmm_col(names(dmm_k)[1]))
 print(p)
-save_figure(p, "enterotypes_top_genera_k2", fig_dir, width = 10, height = 9)
+save_figure(p, paste0("enterotypes_top_genera_k", dmm_k[[1]]), fig_dir, width = 10, height = 9)
 ```
 
 ```{r}
-#| label: fig-dmm-genera-three
-#| fig-cap: "Three-component solution"
+#| label: fig-dmm-genera-high
+#| fig-cap: !expr 'sprintf("%s-component solution", dmm_k[[2]])'
 #| fig-width: 10
 #| fig-height: 9
-p <- plot_dmm_genera(dmm$ps, dmm$assignments, "dmm_k3")
+p <- plot_dmm_genera(dmm$ps, dmm_assign, dmm_col(names(dmm_k)[2]))
 print(p)
-save_figure(p, "enterotypes_top_genera_k3", fig_dir, width = 10, height = 9)
+save_figure(p, paste0("enterotypes_top_genera_k", dmm_k[[2]]), fig_dir, width = 10, height = 9)
 ```
 
 Top 10 classified genera per DMM cluster. White segments include all other retained genera.
@@ -122,23 +177,25 @@ Top 10 classified genera per DMM cluster. White segments include all other retai
 ::: {#fig-dmm-lbp layout-ncol=2}
 
 ```{r}
-#| label: fig-dmm-lbp-two
-#| fig-cap: "Two-component solution"
+#| label: fig-dmm-lbp-low
+#| fig-cap: !expr 'sprintf("%s-component solution (%s)", dmm_k[[1]], design_labels[[names(dmm_k)[1]]])'
 #| fig-width: 8
 #| fig-height: 6
-p <- plot_dmm_lbp(dmm$assignments, "dmm_k2", "lbp_normal", "LBP group")
+d <- names(dmm_k)[1]
+p <- plot_dmm_lbp(dmm_assign, dmm_col(d), designs[[d]], design_labels[[d]])
 print(p)
-save_figure(p, "enterotypes_lbp_k2", fig_dir, width = 8, height = 6)
+save_figure(p, paste0("enterotypes_lbp_k", dmm_k[[d]]), fig_dir, width = 8, height = 6)
 ```
 
 ```{r}
-#| label: fig-dmm-lbp-three
-#| fig-cap: "Three-component solution"
+#| label: fig-dmm-lbp-high
+#| fig-cap: !expr 'sprintf("%s-component solution (%s)", dmm_k[[2]], design_labels[[names(dmm_k)[2]]])'
 #| fig-width: 8
 #| fig-height: 6
-p <- plot_dmm_lbp(dmm$assignments, "dmm_k3", "lbp_tertile", "LBP tertile")
+d <- names(dmm_k)[2]
+p <- plot_dmm_lbp(dmm_assign, dmm_col(d), designs[[d]], design_labels[[d]])
 print(p)
-save_figure(p, "enterotypes_lbp_k3", fig_dir, width = 8, height = 6)
+save_figure(p, paste0("enterotypes_lbp_k", dmm_k[[d]]), fig_dir, width = 8, height = 6)
 ```
 
 DMM cluster proportions within LBP phenotypes. Each bar sums to 100%; labels show within-group percentages and sample counts.
@@ -147,12 +204,14 @@ DMM cluster proportions within LBP phenotypes. Each bar sums to 100%; labels sho
 
 ```{r}
 #| label: tbl-dmm-associations
-#| tbl-cap: "Association between DMM cluster membership and the corresponding LBP phenotype. The multinomial likelihood-ratio test adjusts for sex."
+#| tbl-cap: !expr 'paste0("Association between DMM cluster membership and the corresponding LBP design. The multinomial likelihood-ratio test is adjusted for ", paste(covariates_used, collapse = ", "), ".")'
 dmm_test_table <- data.frame(
-  Components = dmm$tests$k,
-  Phenotype = ifelse(dmm$tests$k == 2, "Binary LBP group", "LBP tertile"),
-  Test = dmm$tests$test,
-  p = dmm$tests$pvalue
+  Design = unname(design_labels[dmm_tests$design]),
+  Components = dmm_tests$k,
+  Test = dmm_tests$test,
+  Statistic = dmm_tests$statistic,
+  df = dmm_tests$df,
+  p = dmm_tests$pvalue
 )
 kable_p(dmm_test_table, row.names = FALSE)
 ```
@@ -160,16 +219,11 @@ kable_p(dmm_test_table, row.names = FALSE)
 ```{r}
 #| label: dmm-interpretation
 #| results: asis
-for (k in c(2L, 3L)) {
-  t <- dmm$tests[dmm$tests$k == k, ]
+for (d in names(dmm_k)) {
+  t <- dmm_tests[dmm_tests$design == d, ]
   cat(sprintf(
-    "**%s-component solution.** Chi-squared Monte Carlo p = %s; Fisher's exact p = %s; sex-adjusted multinomial likelihood-ratio p = %s.\n\n",
-    k, format_stat(t$pvalue[1]), format_stat(t$pvalue[2]), format_stat(t$pvalue[3])
+    "**%s (%s components).** Chi-squared Monte Carlo p = %s; Fisher's exact p = %s; multinomial likelihood-ratio p = %s.\n\n",
+    design_labels[[d]], dmm_k[[d]], format_stat(t$pvalue[1]), format_stat(t$pvalue[2]), format_stat(t$pvalue[3])
   ))
-}
-if (all(dmm$tests$pvalue >= alpha)) {
-  cat("None of the tests detected a statistically significant association between DMM-derived enterotypes and the corresponding LBP phenotype. Thus, in this cohort, the two- and three-component community partitions did not provide evidence of distinct enterotypes associated with host LBP categories. This does not establish equivalence between LBP groups or exclude smaller associations. The cross-sectional analysis cannot determine whether LBP affects community structure, whether microbiota affect LBP, or whether the inferred clusters are stable over time.\n")
-} else {
-  cat("At least one test detected an association at the stated significance threshold. The results should be considered separately for each partition and test; these cross-sectional associations do not establish causality or temporal stability of the inferred clusters.\n")
 }
 ```

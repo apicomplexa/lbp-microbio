@@ -19,3 +19,5 @@ dependencies:
 - quarto >=1.9.38,<2
 - r-knitr >=1.52,<2
 - r-rmarkdown >=2.32,<3
+- r-nnet >=7.3_21,<8
+- r-car >=3.1_5,<4

@@ -144,6 +144,13 @@ properties:
         type: integer
         minimum: 1
         description: Rows of significant-feature tables shown in the report
+      dmm:
+        type: object
+        additionalProperties: false
+        properties:
+          max_components: {type: integer, minimum: 3, description: "DMM models with 1..max_components components are fitted"}
+          chi_replicates: {type: integer, minimum: 100, description: "Monte Carlo replicates of the chi-squared test"}
+        required: [max_components, chi_replicates]
       da_datasets:
         type: array
         items:
@@ -224,3 +231,4 @@ required:
   - rand_seed
   - pathvars
   - trimming
+      - dmm

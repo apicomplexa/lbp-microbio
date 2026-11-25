@@ -73,7 +73,6 @@ rule DmmEnterotypes:
         ps="<temp>/dmm/ps_genus.rds",
         scores="<results>/dmm/model_scores.tsv",
         assignments="<results>/dmm/assignments.tsv",
-        tests="<results>/dmm/association_tests.tsv",
     conda:
         "../envs/dmm.yaml"
     resources:
@@ -82,8 +81,7 @@ rule DmmEnterotypes:
         seed=config["rand_seed"],
         detection=config["analysis"]["core"]["detection"],
         prevalence=config["analysis"]["core"]["prevalence"],
-        max_components=8,
-        chi_replicates=2000,
+        max_components=config["analysis"]["dmm"]["max_components"],
     script:
         "../scripts/dmm_analysis.R"
 

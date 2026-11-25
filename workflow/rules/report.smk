@@ -61,7 +61,7 @@ rule RenderReport:
         association_runs=list(ASSOCIATION_RUNS),
         association_halla=ASSOCIATIONS["halla"],
         seed=config["rand_seed"],
-        dmm_chi_replicates=rules.DmmEnterotypes.params.chi_replicates,
+        dmm_chi_replicates=config["analysis"]["dmm"]["chi_replicates"],
         # upstream settings quoted in the methods text
         batch_size=config["batch_size"],
         trimming=config["trimming"],

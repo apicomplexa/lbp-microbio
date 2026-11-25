@@ -69,6 +69,10 @@ analysis:
   permutations: 9999
   top_n: 20 # rows of significant-feature tables shown in the report; full tables are in results/da/
   da_datasets: [asv, genus, ko, kegg]
+  # Dirichlet-multinomial mixtures of genus counts (DmmEnterotypes); cluster-design tests run in the report
+  dmm:
+    max_components: 8
+    chi_replicates: 2000 # Monte Carlo replicates of the chi-squared test
   # MaAsLin2 runs: every model x normalization x transform combination of each entry
   maaslin2_grid:
     - model: LM
