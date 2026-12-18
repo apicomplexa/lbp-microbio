@@ -4,6 +4,9 @@
 project:
   type: default
   execute-dir: project
+  render:
+    - "workflow/notebooks/*.R"
+    - "workflow/reports/*.qmd"
 
 toc: true
 toc-depth: 3
@@ -12,6 +15,8 @@ number-sections: true
 execute:
   echo: true
   warning: false
+
+engine: knitr
 
 format:
   html:
