@@ -15,6 +15,7 @@ include: "rules/dada2.smk"
 include: "rules/fa.smk"
 include: "rules/analysis.smk"
 include: "rules/associations.smk"
+include: "rules/continuous_da.smk"
 include: "rules/report.smk"
 
 

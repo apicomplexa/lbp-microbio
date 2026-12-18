@@ -163,4 +163,6 @@ da_table <- function(dataset, design, table) {
 
 {{< include _05_functional_da.qmd >}}
 
+{{< include _05c_continuous_lbp_da.qmd >}}
+
 {{< include _06_continuous_associations.qmd >}}

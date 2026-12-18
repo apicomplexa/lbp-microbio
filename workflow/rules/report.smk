@@ -29,6 +29,11 @@ def report_inputs(wildcards):
         for design in DESIGNS
         for table in DA_TABLES
     }
+    files |= {
+        f"da_continuous_{dataset}_{table}": f"<results>/da/{dataset}/continuous/{table}.tsv"
+        for dataset in CONTINUOUS_DA_DATASETS
+        for table in CONTINUOUS_DA_TABLES
+    }
     return files
 
 

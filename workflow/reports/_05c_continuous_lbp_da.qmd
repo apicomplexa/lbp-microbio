@@ -1,0 +1,157 @@
+# Differential abundance with continuous LBP {#sec-continuous-lbp-da}
+
+```{r}
+#| label: continuous-lbp-da-setup
+#| include: false
+continuous_lbp_datasets <- unlist(sm$params$da_datasets)
+continuous_lbp_runs <- unlist(sm$params$association_runs)
+continuous_lbp_read <- function(dataset, table) {
+  path <- sm$input[[paste("da_continuous", dataset, table, sep = "_")]]
+  classes <- if (table == "models") NA else c(feature = "character")
+  read.delim(path, check.names = FALSE, colClasses = classes, quote = "")
+}
+continuous_lbp_tables <- setNames(
+  lapply(continuous_lbp_datasets, function(dataset) {
+    tables <- c("models", "deseq2", "maaslin2", "overlap")
+    setNames(lapply(tables, function(table) continuous_lbp_read(dataset, table)), tables)
+  }),
+  continuous_lbp_datasets
+)
+continuous_lbp_names <- c(asv = "ASVs", genus = "Genera", ko = "KEGG Orthology features", kegg = "KEGG pathways")
+continuous_lbp_sig <- function(x) x[is.finite(x$q_global) & x$q_global < alpha, , drop = FALSE]
+continuous_lbp_annotate <- function(x, dataset) {
+  da_annotate(dplyr::mutate(x, contrast = "Continuous LBP"), dataset)
+}
+```
+
+Serum LBP entered the models as a linear predictor on its original scale. LBP and continuous covariates were
+centred and scaled to one sample standard deviation after excluding samples with missing or nonfinite model
+variables. Covariates with no variation after sample selection and features absent from all retained samples
+were omitted. Effective covariates and sample and feature counts are shown in @tbl-continuous-lbp-da-models.
+
+```{r}
+#| label: tbl-continuous-lbp-da-models
+#| tbl-cap: "Sample and feature counts and effective covariates in the continuous LBP models."
+model_rows <- do.call(rbind, lapply(continuous_lbp_datasets, function(dataset) {
+  x <- continuous_lbp_tables[[dataset]]$models
+  data.frame(dataset = continuous_lbp_names[[dataset]], x[, c("n_samples", "n_features", "covariates", "dropped_covariates")])
+}))
+kable(model_rows)
+```
+
+## DESeq2
+
+DESeq2 compared the full model (`~ covariates + LBP`) with the reduced model (`~ covariates`) using the LRT with
+`fitType = "glmGamPoi"`, `sfType = "poscounts"` and `minReplicatesForReplace = Inf`. Predicted functional abundances
+were rounded to integer counts. Results were extracted with `cooksCutoff = FALSE`. The effect is the full-model
+log2 fold change in expected abundance per one-standard-deviation increase in LBP. Benjamini–Hochberg adjustment
+was applied within each dataset, with all candidate features counting towards the family size.
+
+```{r}
+#| label: tbl-continuous-lbp-deseq2-counts
+#| tbl-cap: "DESeq2 candidate features, features with finite p-values, and features passing the adjusted p-value threshold."
+deseq2_counts <- do.call(rbind, lapply(continuous_lbp_datasets, function(dataset) {
+  x <- continuous_lbp_tables[[dataset]]$deseq2
+  data.frame(
+    dataset = continuous_lbp_names[[dataset]], n_features = nrow(x),
+    n_tested = sum(is.finite(x$pvalue)), n_significant = nrow(continuous_lbp_sig(x))
+  )
+}))
+kable(deseq2_counts)
+```
+
+```{r}
+#| label: fig-continuous-lbp-deseq2
+#| fig-cap: !expr sprintf("DESeq2 log2 fold changes per one-SD increase in LBP. The dashed lines mark adjusted p = %s and absolute log2 fold change = %s.", alpha, lfc_threshold)
+#| fig-width: 8
+#| fig-height: !expr 3.4 * ceiling(length(continuous_lbp_datasets) / 2)
+continuous_lbp_plots <- lapply(continuous_lbp_datasets, function(dataset) {
+  x <- continuous_lbp_annotate(continuous_lbp_tables[[dataset]]$deseq2, dataset)
+  .da_without_drawing(function() {
+    plot_volcano(x, alpha, lfc_threshold, padj = "q_global", label = "label")
+  })$plot + labs(x = "Log2 fold change per SD of LBP")
+})
+continuous_lbp_plot <- plot_da_panels(
+  continuous_lbp_plots,
+  continuous_lbp_names[continuous_lbp_datasets],
+  ncol = 2,
+  kind = "volcano"
+)
+save_figure(
+  continuous_lbp_plot, "continuous_lbp_deseq2", fig_dir,
+  8, 3.4 * ceiling(length(continuous_lbp_datasets) / 2)
+)
+print(continuous_lbp_plot)
+```
+
+```{r}
+#| label: tbl-continuous-lbp-deseq2-top
+#| tbl-cap: "Features with the lowest finite adjusted p-values in DESeq2, by dataset."
+continuous_lbp_top <- do.call(rbind, lapply(continuous_lbp_datasets, function(dataset) {
+  x <- continuous_lbp_annotate(continuous_lbp_tables[[dataset]]$deseq2, dataset)
+  x <- head(x[order(x$q_global, na.last = NA), , drop = FALSE], top_n)
+  data.frame(
+    dataset = rep(continuous_lbp_names[[dataset]], nrow(x)),
+    feature = x$label, log2FoldChange = x$log2FoldChange, padj = x$q_global
+  )
+}))
+kable_p(continuous_lbp_top)
+```
+
+## MaAsLin2
+
+MaAsLin2 used the same sample and feature sets, the same linear predictor and covariates, and the predicted
+functional abundances before rounding. The configured combinations were `r paste(continuous_lbp_runs, collapse = ", ")`.
+Benjamini–Hochberg adjustment was applied separately within each dataset and method, with all candidate features
+counting towards the family size.
+
+```{r}
+#| label: tbl-continuous-lbp-maaslin-counts
+#| tbl-cap: "MaAsLin2 candidate features, features with finite p-values, and features passing the adjusted p-value threshold."
+maaslin_counts <- do.call(rbind, lapply(continuous_lbp_datasets, function(dataset) {
+  x <- continuous_lbp_tables[[dataset]]$maaslin2
+  do.call(rbind, lapply(continuous_lbp_runs, function(run) {
+    current <- x[x$run == run, , drop = FALSE]
+    data.frame(
+      dataset = continuous_lbp_names[[dataset]], method = run, n_features = nrow(current),
+      n_tested = sum(is.finite(current$pval)), n_significant = nrow(continuous_lbp_sig(current))
+    )
+  }))
+}))
+kable(maaslin_counts)
+```
+
+```{r}
+#| label: tbl-continuous-lbp-maaslin-top
+#| tbl-cap: !expr sprintf("MaAsLin2 feature–method results with adjusted p < %s, ordered by adjusted p within each dataset (up to %s rows per dataset).", alpha, top_n)
+continuous_lbp_maaslin_top <- do.call(rbind, lapply(continuous_lbp_datasets, function(dataset) {
+  x <- continuous_lbp_sig(continuous_lbp_tables[[dataset]]$maaslin2)
+  x <- continuous_lbp_annotate(head(x[order(x$q_global), , drop = FALSE], top_n), dataset)
+  data.frame(
+    dataset = rep(continuous_lbp_names[[dataset]], nrow(x)),
+    feature = x$label, method = x$run, coefficient = x$coef, padj = x$q_global
+  )
+}))
+if (nrow(continuous_lbp_maaslin_top)) kable_p(continuous_lbp_maaslin_top) else cat("No results passed the threshold.\n")
+```
+
+## Intersection
+
+A feature was retained in the intersection when it passed the global adjusted p-value threshold in DESeq2 and in at
+least one MaAsLin2 method, with a matching nonzero effect sign. The number of confirming methods is shown below.
+
+```{r}
+#| label: tbl-continuous-lbp-overlap
+#| tbl-cap: "Features significant in DESeq2 and at least one MaAsLin2 method with a matching nonzero effect sign."
+overlap_rows <- do.call(rbind, lapply(continuous_lbp_datasets, function(dataset) {
+  x <- continuous_lbp_tables[[dataset]]$overlap
+  x <- continuous_lbp_annotate(head(x[order(x$q_global), , drop = FALSE], top_n), dataset)
+  data.frame(
+    dataset = rep(continuous_lbp_names[[dataset]], nrow(x)),
+    feature = x$label, log2FoldChange = x$log2FoldChange, padj = x$q_global,
+    n_agreeing = x$n_maaslin2_agree,
+    agreeing_methods = gsub(";", ", ", x$agreeing_runs, fixed = TRUE)
+  )
+}))
+if (nrow(overlap_rows)) kable_p(overlap_rows) else cat("No features met the intersection criterion.\n")
+```
