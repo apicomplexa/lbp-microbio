@@ -12,6 +12,7 @@ dependencies:
 - conda-forge::r-ggside >=0.4.1,<0.5
 - conda-forge::r-patchwork >=1.3.2,<2
 - conda-forge::r-dendextend >=1.19.1,<2
+- r-gridgraphics *
 - seaborn >=0.13.2,<0.14
 - bioconda::bioconductor-phyloseq >=1.54.0,<2
 - r-vegan >=2.7_3,<3

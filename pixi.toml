@@ -45,6 +45,7 @@ r-ggpubr = ">=1.0.0,<2"
 r-ggside = { version = ">=0.4.1,<0.5", channel = "conda-forge" }
 r-patchwork = { version = ">=1.3.2,<2", channel = "conda-forge" }
 r-dendextend = { version = ">=1.19.1,<2", channel = "conda-forge" }
+r-gridgraphics = "*"
 seaborn = ">=0.13.2,<0.14"
 
 
@@ -79,6 +80,8 @@ bioconductor-microbiome = { version = ">=1.32.0,<2", channel = "bioconda" }
 
 [feature.deseq2.dependencies]
 bioconductor-deseq2 = { version = ">=1.50.2,<2", channel = "bioconda" }
+bioconductor-glmgampoi = { version = ">=1.22.0,<2", channel = "bioconda" }
+bioconductor-qvalue = { version = ">=2.44.0,<3", channel = "bioconda" }
 
 [feature.maaslin.dependencies]
 bioconductor-maaslin2 = { version = "==1.22.0", channel = "bioconda" }
@@ -113,8 +116,16 @@ ruff = ">=0.17.1,<0.18"
 snakefmt = ">=2.1.0,<3"
 pre-commit = ">=4.7.0,<5"
 nbstripout = ">=0.9.1,<0.10"
-arf = { version = ">=0.6.0,<0.7", channel = "conda-forge" }
+arf = ">=0.7.2"
+r-later = ">=1.4.8,<2"
+r-processx = ">=3.10.0,<4"
+r-jsonlite = ">=2.0.0,<3"
+r-rstudioapi = ">=0.19.0,<0.20"
+r-httpgd = ">=2.1.4,<3"
 
+[feature.dev.activation.env]
+FONTCONFIG_PATH = "/etc/fonts"
+FONTCONFIG_FILE = "/etc/fonts/fonts.conf"
 
 # ---------------------------------------------------------------------------
 # Environments. A shared solve-group guarantees that a package present in
@@ -125,7 +136,6 @@ arf = { version = ">=0.6.0,<0.7", channel = "conda-forge" }
 # ---------------------------------------------------------------------------
 [environments]
 default = { solve-group = "main" }
-eda-and-dev = { features = ["r", "py", "dev", "plots", "report", "ps", "eco", "deseq2", "maaslin", "dmm"], solve-group = "main" }
 load-samples = { features = [ "load_and_trim", "dada2" ], no-default-feature = true, solve-group = "main" }
 dada2-pipe = { features = [ "dada2" ], no-default-feature = true, solve-group = "main" }
 dada2-save = { features = [ "r", "dada2", "ps" ], no-default-feature = true, solve-group = "main"  }
@@ -137,6 +147,10 @@ da-deseq2 = { features = [ "r", "ps", "deseq2" ], no-default-feature = true, sol
 da-maaslin2 = { features = [ "r", "ps", "maaslin" ], no-default-feature = true, solve-group = "main" }
 halla = { features = ["halla"], no-default-feature = true }
 report = { features = [ "r", "plots", "ps", "eco", "report" ], no-default-feature = true, solve-group = "main" }
+
+[environments.eda-and-dev]
+features = ["r", "py", "dev", "plots", "report", "ps", "eco", "deseq2", "maaslin", "dmm"]
+solve-group = "main"
 
 # ---------------------------------------------------------------------------
 # Tasks. Extra CLI args are appended, e.g. `pixi run workflow --cores 16`.

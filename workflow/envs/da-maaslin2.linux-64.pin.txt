@@ -121,11 +121,11 @@ https://conda.anaconda.org/conda-forge/linux-64/r-sys-3.4.3-r45h54b55ab_1.conda#
 https://conda.anaconda.org/conda-forge/linux-64/r-askpass-1.2.1-r45h54b55ab_1.conda#1ae3c72e90c6a3871c594448d3e152e4
 https://conda.anaconda.org/conda-forge/linux-64/r-openssl-2.4.2-r45h68c19f5_0.conda#6568a5797c9d74e89ef94b82724665aa
 https://conda.anaconda.org/conda-forge/linux-64/r-mime-0.13-r45h54b55ab_1.conda#26aa2fa52d4caed58336f2b4887916d6
-https://conda.anaconda.org/conda-forge/linux-64/r-jsonlite-2.0.0-r45h54b55ab_1.conda#026c72026f431daf8a5719e09e704faa
+https://conda.anaconda.org/conda-forge/linux-64/r-jsonlite-2.0.0-r45hddc5280_2.conda#a8257213ab30f9ec55707357a45131f4
 https://conda.anaconda.org/conda-forge/linux-64/r-curl-8.0.0-r45h444973c_0.conda#8f92ea8dfec9d170d50d31797979695d
 https://conda.anaconda.org/conda-forge/noarch/r-httr-1.4.9-r45hacb3a79_0.conda#d11ac4efa2782fe6507eb2b63c365707
 https://conda.anaconda.org/conda-forge/noarch/r-rvest-1.0.5-r45hc72bb7e_1.conda#9f8ec6838bd3fc01ff7f230ca1f924c9
-https://conda.anaconda.org/conda-forge/noarch/r-rstudioapi-0.19.0-r45hc72bb7e_0.conda#5f1b6b899fa3204ab77403e75b9df5fd
+https://conda.anaconda.org/conda-forge/noarch/r-rstudioapi-0.19.0-r45hacb3a79_1.conda#b271bee9c78495c93c61c3219c892efb
 https://conda.anaconda.org/conda-forge/linux-64/r-yaml-2.3.12-r45h54b55ab_0.conda#d0d07c6f14b640a98cf6a5e3e4e2e723
 https://conda.anaconda.org/conda-forge/linux-64/r-xfun-0.61-r45hddc5280_1.conda#fdc3b42e200db84ffe0636a6f0b96f6e
 https://conda.anaconda.org/conda-forge/noarch/r-tinytex-0.60-r45hc72bb7e_0.conda#5ee226c1449c66d1cd2399d942faa04d
@@ -149,7 +149,7 @@ https://conda.anaconda.org/conda-forge/linux-64/pandoc-3.8.3-ha770c72_0.conda#0e
 https://conda.anaconda.org/conda-forge/noarch/r-rmarkdown-2.32-r45hacb3a79_0.conda#cf4da65121b4a7a64888455ef67ddd53
 https://conda.anaconda.org/conda-forge/noarch/r-clipr-0.8.1-r45hc72bb7e_0.conda#6d3690eb86e7fdea974915a5ce963561
 https://conda.anaconda.org/conda-forge/linux-64/r-ps-1.9.3-r45h54b55ab_0.conda#d4c22257df8cca28d50e604110e68e90
-https://conda.anaconda.org/conda-forge/linux-64/r-processx-3.9.0-r45h54b55ab_0.conda#c38b8f68cbe321dd5b819d397b2b5061
+https://conda.anaconda.org/conda-forge/linux-64/r-processx-3.10.0-r45hddc5280_1.conda#26caef831ea8720fde6ec5928681dcd1
 https://conda.anaconda.org/conda-forge/noarch/r-callr-3.7.6-r45hc72bb7e_2.conda#a5cc8a8d0dc08dc769c65a13b3573739
 https://conda.anaconda.org/conda-forge/noarch/r-reprex-2.1.1-r45hc72bb7e_2.conda#8606c6d25de127be0d1d7fa943f828e6
 https://conda.anaconda.org/conda-forge/noarch/r-assertthat-0.2.1-r45hc72bb7e_6.conda#b5291c60f52b43108a2973ba6f5885d1

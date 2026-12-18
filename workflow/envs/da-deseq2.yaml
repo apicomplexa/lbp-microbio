@@ -10,3 +10,5 @@ dependencies:
 - r-dplyr >=1.2.1,<2
 - bioconda::bioconductor-phyloseq >=1.54.0,<2
 - bioconda::bioconductor-deseq2 >=1.50.2,<2
+- bioconda::bioconductor-glmgampoi >=1.22.0,<2
+- bioconda::bioconductor-qvalue >=2.44.0,<3
