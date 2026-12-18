@@ -33,10 +33,12 @@ models fitted here contain `r paste(covariates_used, collapse = ", ")`. Age and 
 models linearly.
 
 **DESeq2.** The raw count table was fitted with the design `~ covariates + group` (`DESeq2::DESeq()`), using
-`poscounts` size factors (suitable for sparse tables with many zeros), a Wald test and a parametric dispersion fit.
-Each contrast was extracted explicitly against the reference level with `cooksCutoff = FALSE`. P-values were adjusted
-by the Benjamini-Hochberg procedure and a feature is called significant at padj < `r alpha`. Volcano plots mark
-features with |log2FC| > `r lfc_threshold` as guides.
+`poscounts` size factors and `fitType = "glmGamPoi"`. Each contrast used a likelihood ratio test (LRT) of the full
+model against a reduced model with the tested group coefficient set to zero. The corresponding log2 fold change
+was taken from the full model. Outlier replacement was disabled (`minReplicatesForReplace = Inf`), and results were
+extracted with `cooksCutoff = FALSE`. P-values were adjusted within each contrast by the Benjamini-Hochberg procedure,
+and a feature is called significant at padj < `r alpha`. Volcano plots mark features with |log2FC| >
+`r lfc_threshold` as guides.
 
 **MaAsLin2.** To check sensitivity to the choice of method, `Maaslin2` was run on the same genus count table for every
 combination of the model (`r paste(maaslin2_models, collapse = ", ")`), normalization

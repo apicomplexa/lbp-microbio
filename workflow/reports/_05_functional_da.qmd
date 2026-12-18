@@ -22,9 +22,12 @@ covariates (`r paste(covariates_used, collapse = ", ")` after dropping single-le
 `r paste(covariates_dropped, collapse = ", ")`; age and BMI enter linearly) and significance threshold (`r alpha`) are
 the same as for the taxa.
 
-**DESeq2.** PICRUSt2 predictions are not integers, whereas DESeq2 needs counts. As in the original analysis, the tables
-were truncated to integers by DESeq2. The model was `~ covariates + group` with `poscounts` size factors, Wald test, parametric fit,
-explicit contrasts against the reference and `cooksCutoff = FALSE`; p-values were Benjamini-Hochberg adjusted
+**DESeq2.** PICRUSt2 predictions were rounded to integer counts by `phyloseq::phyloseq_to_deseq2()` before fitting.
+The full model was `~ covariates + group`, with `poscounts` size factors and
+`fitType = "glmGamPoi"`. For each contrast against the reference, a likelihood ratio test (LRT) compared this model
+with a reduced model with the tested group coefficient set to zero. The corresponding log2 fold change was taken
+from the full model. Outlier replacement was disabled (`minReplicatesForReplace = Inf`), and results were extracted
+with `cooksCutoff = FALSE`. P-values were adjusted within each contrast by the Benjamini-Hochberg procedure
 (padj < `r alpha`).
 
 **MaAsLin2.** The same grid of runs as for taxa: model (`r paste(maaslin2_models, collapse = ", ")`), normalization
