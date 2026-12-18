@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+
+ROOT="$(cd -- "$(dirname -- "$0")/.." && pwd)"
+
+exec pixi run \
+    --manifest-path "$ROOT/pixi.toml" \
+    -e eda-and-dev \
+    quarto "$@"

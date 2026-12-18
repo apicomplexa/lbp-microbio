@@ -1,14 +1,21 @@
 {
     "recommendations": [
-        "renan-r-santos.pixi-code",
+        // Python
         "ms-python.python",
         "charliermarsh.ruff",
-        "snakemake.snakemake-lang",
+
+        // R
         "REditorSupport.r",
         "Posit.air-vscode",
-        "quarto.quarto",
+
+        // Data science
         "ms-toolsai.jupyter",
-        "tamasfe.even-better-toml",
-        "redhat.vscode-yaml"
+        "ms-toolsai.datawrangler",
+        "quarto.quarto",
+
+        // Workflow and configuration
+        "Snakemake.snakemake-lang",
+        "redhat.vscode-yaml",
+        "tombi-toml.tombi"
     ]
 }

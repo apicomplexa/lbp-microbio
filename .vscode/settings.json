@@ -1,69 +1,86 @@
-// Shared editor settings for VS Code and Positron. Interpreters come from the
-// pixi `eda-and-dev` env (`pixi install` first).
 {
+    // Large generated directories
     "files.watcherExclude": {
         "**/.snakemake/**": true,
         "**/.pixi/**": true,
         "**/data/**": true,
-        "**/results/**": true
+        "**/results/**": true,
+        "**/resources/**": true,
+        "**/logs/**": true
     },
+
     "search.exclude": {
         "**/.snakemake": true,
         "**/.pixi": true,
         "**/data": true,
         "**/results": true,
+        "**/logs": true,
         "pixi.lock": true,
         "workflow/envs/*.pin.txt": true
     },
+
     "files.associations": {
         "Snakefile": "snakemake",
         "*.smk": "snakemake"
     },
 
-    // Python (pixi-code registers pixi envs with the Python Environments extension)
-    "python-envs.defaultEnvManager": "renan-r-santos.pixi-code:pixi",
-    "python-envs.defaultPackageManager": "renan-r-santos.pixi-code:pixi",
+    // Python
     "python.defaultInterpreterPath": "${workspaceFolder}/.pixi/envs/eda-and-dev/bin/python",
-    // Use ruff pinned in pixi, not the one bundled with the extension
-    "ruff.path": ["${workspaceFolder}/.pixi/envs/eda-and-dev/bin/ruff"],
+
+    "python.analysis.exclude": [
+        "**/.pixi/**",
+        "**/.snakemake/**",
+        "**/data/**",
+        "**/results/**",
+        "**/resources/**",
+        "**/logs/**"
+    ],
+
+    "ruff.path": [
+        "${workspaceFolder}/.pixi/envs/eda-and-dev/bin/ruff"
+    ],
+
     "[python]": {
         "editor.defaultFormatter": "charliermarsh.ruff",
         "editor.formatOnSave": true
     },
 
-    // R — VS Code (REditorSupport). Positron: pick the interpreter from
-    // .pixi/envs/eda-and-dev via the interpreter picker; Positron also scans the
-    // folders listed in positron.r.customRootFolders.
-    "r.rpath.linux": "${workspaceFolder}/.pixi/envs/eda-and-dev/bin/R",
-    "r.rterm.linux": "${workspaceFolder}/.pixi/envs/eda-and-dev/bin/R",
-    "r.libPaths": ["${workspaceFolder}/.pixi/envs/eda-and-dev/lib/R/library"],
+    // R
+    "r.executablePath": "${workspaceFolder}/.pixi/envs/eda-and-dev/bin/R",
+    "r.consolePath": "${workspaceFolder}/.pixi/envs/eda-and-dev/bin/R",
+    "r.interactive.arfPath": "${workspaceFolder}/.vscode/arf-pixi.sh",
+    "r.interactive.executionTarget": "interactive",
+
+    "r.sessionWatcher": true,
     "r.alwaysUseActiveTerminal": false,
-    "r.useRenvLibPath": false,
     "r.lsp.diagnostics": true,
-    "positron.r.customRootFolders": ["${workspaceFolder}/.pixi/envs"],
+    "r.interactive.plotBackend": "jgd",
+
+    "notebook.output.scrolling": true,
+    "notebook.output.textLineLimit": 15,
+
     "[r]": {
         "editor.defaultFormatter": "Posit.air-vscode",
         "editor.formatOnSave": true
     },
+
+    // Jupyter
+    "jupyter.notebookFileRoot": "${workspaceFolder}",
+
+    // Quarto
+    "quarto.render.previewType": "internal",
+    "quarto.path": "/home/apicomplexa/Documents/projects/lbp-microbio/.vscode/quarto-pixi",
+
+
     "[quarto]": {
         "editor.formatOnSave": false
     },
 
-    // Notebooks run from the repo root, like rules and Quarto reports
-    "jupyter.notebookFileRoot": "${workspaceFolder}",
-    "notebook.workingDirectory": "${workspaceFolder}",
-    "quarto.render.previewType": "internal",
+    // Editor
+    "editor.rulers": [120],
+
     "cSpell.words": [
         "ntaxa",
         "tertile"
-    ],
-    "r.consolePath": "${workspaceFolder}/.pixi/envs/eda-and-dev/bin/R",
-    "r.executablePath": "${workspaceFolder}/.pixi/envs/eda-and-dev/bin/R",
-    "python-envs.pythonProjects": [
-        {
-            "path": ".",
-            "envManager": "renan-r-santos.pixi-code:pixi",
-            "packageManager": "renan-r-santos.pixi-code:pixi"
-        }
     ]
 }
